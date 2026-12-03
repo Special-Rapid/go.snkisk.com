@@ -26,9 +26,9 @@ for (const host of ['go.snkisk.com', 'sinkaisoku.com', 'docs.go.snkisk.com', 'do
     assert.match(sitemap.headers.get('content-type') ?? '', /^application\/xml/);
     const xml = await sitemap.text();
     const canonicalPath = host.startsWith('docs.') ? '/query' : '/';
-    assert.ok(xml.includes(`<loc>https://${canonicalHost}${canonicalPath}</loc>`));
+    const locations = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, location]) => location);
+    assert.deepEqual(locations, [`https://${canonicalHost}${canonicalPath}`]);
     assert.equal((xml.match(/<loc>/g) || []).length, 1);
-    assert.ok(!xml.includes('go.snkisk.com'));
     assert.ok(!/manage|admin|key=|target_url/.test(xml));
   });
 }

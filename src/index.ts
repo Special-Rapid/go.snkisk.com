@@ -28,6 +28,7 @@ import { createServiceGuideLocaleScript } from "./create-service-guide-locale-sc
 import { createPreviewLabelScript } from "./create-preview-label-script.ts";
 import { lockedPageScript } from "./locked-page-script.ts";
 import { proxyVerifiedImage, SHARE_PREVIEW_ASSET } from "./static-media.ts";
+import { randomIndex } from "./random-index.ts";
 /// <reference types="@cloudflare/workers-types" />
 
 import qrcode from "qrcode-generator";
@@ -170,12 +171,10 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-function generateRandomString(length: number, alphabet = BASE62): string {
-  const bytes = new Uint8Array(length); crypto.getRandomValues(bytes);
-  return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join("");
+function randomWord<T>(words: readonly T[]): T { return words[randomIndex(words.length)]; }
+function generateSlug(): string {
+  return Array.from({ length: SLUG_LENGTH }, () => BASE62[randomIndex(BASE62.length)]).join("");
 }
-function randomWord<T>(words: readonly T[]): T { return words[crypto.getRandomValues(new Uint32Array(1))[0] % words.length]; }
-function generateSlug(): string { return generateRandomString(SLUG_LENGTH); }
 type SpokenSlugSet = Record<"romaji" | "hiragana" | "katakana" | "kanji", string>;
 function generateSpokenSlugSet(): SpokenSlugSet {
   const first = randomWord(JAPANESE_SLUG_WORDS); let second = randomWord(JAPANESE_SLUG_WORDS);
@@ -723,7 +722,10 @@ async function handleExtensionCreate(request: Request, env: Env): Promise<Respon
 async function handleHome(request: Request, env: Env): Promise<Response> { const error = new URL(request.url).searchParams.get("error") ?? undefined; return renderHome(request, env, error); }
 
 async function requireAdmin(request: Request, env: Env): Promise<AdminIdentity | Response> {
-  const teamDomain = env.ACCESS_TEAM_DOMAIN?.trim().replace(/^https:\/\//, "").replace(/\/+$/, "");
+  const configuredDomain = env.ACCESS_TEAM_DOMAIN?.trim().replace(/^https:\/\//, "") ?? "";
+  let end = configuredDomain.length;
+  while (end > 0 && configuredDomain[end - 1] === "/") end -= 1;
+  const teamDomain = configuredDomain.slice(0, end);
   const audiences = (env.ACCESS_ADMIN_AUDS ?? "").split(",").map((value) => value.trim()).filter(Boolean);
   const token = request.headers.get("Cf-Access-Jwt-Assertion");
   if (!teamDomain || !audiences.length || !token) return renderErrorPage(403, "Forbidden", "管理者認証を確認できません。");
