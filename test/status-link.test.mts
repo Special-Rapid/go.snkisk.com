@@ -8,10 +8,10 @@ for (const host of ["go.snkisk.com", "sinkaisoku.com"]) {
     const home = await worker.fetch(new Request(`https://${host}/?url=https://example.org/private`), env);
     const text = await home.text();
     assert.equal(home.status, 200);
-    assert.equal(text.split('href="https://status.snkisk.com/"').length, 2);
-    assert.ok(text.includes('href="https://status.snkisk.com/" target="_blank" rel="noopener noreferrer"'));
+    const links = Array.from(text.matchAll(/<a [^>]*data-service-guide="status"[^>]*>/g), m => m[0]);
+    assert.deepEqual(links, ['<a href="https://status.snkisk.com/" target="_blank" rel="noopener noreferrer" data-service-guide="status">']);
     const docs = await worker.fetch(new Request(`https://docs.${host}/query`), env);
     assert.equal(docs.status, 200);
-    assert.ok(!(await docs.text()).includes("https://status.snkisk.com/"));
+    assert.doesNotMatch(await docs.text(), /<a [^>]*data-service-guide="status"/);
   });
 }
