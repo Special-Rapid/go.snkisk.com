@@ -1,0 +1,6 @@
+{
+  "project": "tsconfig.browser.json",
+  "type": "AdminSearchText",
+  "accept": "'京都 + ?'",
+  "reject": "new File(['sample'], 'example.txt')"
+}
