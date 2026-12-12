@@ -77,3 +77,12 @@ test("未知・欠落・空keyと対象なしを安全に通過する", () => {
   empty.dispatch("go:localechange");
   assert.deepEqual(empty.elements, []);
 });
+
+test("稼働状況は新しいタブを両言語で案内する", () => {
+  const view = page("ja", ["status"]);
+  view.dispatch("DOMContentLoaded");
+  assert.equal(view.elements[0]?.textContent, "稼働状況（新しいタブ）");
+  view.document.documentElement.lang = "en";
+  view.dispatch("go:localechange");
+  assert.equal(view.elements[0]?.textContent, "Service status (new tab)");
+});
