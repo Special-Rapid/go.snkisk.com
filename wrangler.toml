@@ -18,3 +18,6 @@ crons = ["0 3 * * *"]
 binding = "DB"
 database_name = "go_shortener"
 database_id = "4ba0bc48-b5f8-4d19-ba4d-23e02339d04b"
+
+[version_metadata]
+binding = "DEPLOYMENT"

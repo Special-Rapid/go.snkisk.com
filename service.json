@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 2,
+  "id": "go",
+  "defaultLocale": "ja",
+  "name": {
+    "ja": "Link Shortener",
+    "en": "Link Shortener"
+  },
+  "description": {
+    "ja": "ひとつのリンクを、迷わない入口に変える。必要な案内へ最短でつなぐ小さな基盤。",
+    "en": "A small foundation that turns a link into a clear entry point, connecting people to the guidance they need."
+  },
+  "url": "https://go.snkisk.com/",
+  "lifecycle": "released",
+  "visibility": "listed",
+  "portfolio": {
+    "accentColor": "#FFAE52",
+    "motion": {
+      "version": "1.0.0",
+      "url": "https://go.snkisk.com/portfolio/1.0.0/motion.json"
+    }
+  }
+}
