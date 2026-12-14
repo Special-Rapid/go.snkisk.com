@@ -20,6 +20,8 @@ npm run check:locked-page
 npm test
 ```
 
+For an isolated browser check, install Chromium with `npx --no-install playwright install chromium` and run `npm run qa:browser`. The [browser tests](qa/README.md) use a temporary D1 database and synthetic identities. See the [type checks](.github/quality/README.md) for the CI rules.
+
 Start the local development server with `npm run dev`. Actual creation and management operations require bindings such as D1 and the Secret/Access configuration below. Image responses in tests are mocked, but Miniflare startup may fetch Cloudflare's `cf.json`, so the entire test suite is not necessarily offline.
 
 ## Features

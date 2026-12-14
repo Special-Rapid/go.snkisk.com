@@ -20,6 +20,8 @@ npm run check:locked-page
 npm test
 ```
 
+ブラウザーで動作を確認するには、`npx --no-install playwright install chromium` で Chromium をインストールし、`npm run qa:browser` を実行します。[ブラウザー試験](qa/README.md)では一時的な D1 と架空の利用者を使います。CI の判定基準は[型検査の手順](.github/quality/README.md)をご覧ください。
+
 ローカル開発サーバーは `npm run dev` で起動します。実際の作成・管理操作にはD1などのbindingと下記のSecret/Access設定が必要です。テスト内の画像応答はmockですが、Miniflare起動時にCloudflareの `cf.json` を取得する場合があり、テスト全体がオフラインとは限りません。
 
 ## できること
