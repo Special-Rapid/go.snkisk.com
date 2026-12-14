@@ -1,3 +1,4 @@
+import { listingResponse } from "./listing.ts";
 import { adminFilterCode } from "./admin-filter-script.ts";
 import { layoutTailCode } from "./layout-tail-script.ts";
 import { extensionCreateCode } from "./extension-create-script.ts";
@@ -74,6 +75,7 @@ const MAX_TURNSTILE_TOKEN_LENGTH = 2048;
 const RESERVED_SLUGS = new Set(["admin", "create", "manage", "delete", "api", "open", "unlock", "assets", "favicon.ico", "robots.txt", "sitemap.xml", "health"]);
 
 interface Env {
+  DEPLOYMENT?: { id: string };
   DB: D1Database;
   TURNSTILE_SECRET?: string;
   TURNSTILE_SITE_KEY?: string;
@@ -120,6 +122,10 @@ export default {
       if (request.method === "GET" && requestUrl.pathname === "/sitemap.xml") return handleSitemap(request);
       if (isDocsHostname(requestUrl.hostname)) return handleDocs(request);
       const path = requestUrl.pathname;
+      if (requestUrl.origin === "https://go.snkisk.com" && (request.method === "GET" || request.method === "HEAD")) {
+        const response = await listingResponse(path, request.method, env);
+        if (response) return response;
+      }
       if (path === "/admin") return request.method === "GET" ? redirectResponse(`${getOrigin(request)}/admin/`) : renderErrorPage(405, "Method Not Allowed", "この操作は許可されていません。", "GET");
       if (path.startsWith("/admin/") || path.startsWith("/api/admin/")) {
         const admin = await requireAdmin(request, env);
