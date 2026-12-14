@@ -1,3 +1,4 @@
+import { correlate, type Receiver } from "./observation.ts";
 import { listingResponse } from "./listing.ts";
 import { adminFilterCode } from "./admin-filter-script.ts";
 import { layoutTailCode } from "./layout-tail-script.ts";
@@ -75,6 +76,7 @@ const MAX_TURNSTILE_TOKEN_LENGTH = 2048;
 const RESERVED_SLUGS = new Set(["admin", "create", "manage", "delete", "api", "open", "unlock", "assets", "favicon.ico", "robots.txt", "sitemap.xml", "health"]);
 
 interface Env {
+  OBSERVATIONS?: Receiver;
   DEPLOYMENT?: { id: string };
   DB: D1Database;
   TURNSTILE_SECRET?: string;
@@ -115,7 +117,7 @@ class SlugUnavailableError extends Error { constructor() { super("Slug is unavai
 const accessJwks = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: Pick<ExecutionContext, "waitUntil">): Promise<Response> {
     try {
       const requestUrl = new URL(request.url);
       if (request.method === "GET" && requestUrl.pathname === "/robots.txt") return handleRobots(request);
@@ -165,7 +167,7 @@ export default {
         return renderErrorPage(405, "Method Not Allowed", "この操作は許可されていません。", "POST");
       }
 
-      if (request.method === "GET") return handlePublicGet(request, env, safeDecode(path.slice(1)));
+      if (request.method === "GET") return handlePublicGet(request, env, safeDecode(path.slice(1)), ctx);
       return renderErrorPage(405, "Method Not Allowed", "この操作は許可されていません。");
     } catch (error) {
       console.error("Unhandled request error", error);
@@ -869,14 +871,24 @@ async function handleCreate(request: Request, env: Env): Promise<Response> {
   } catch (error) { if (error instanceof SlugUnavailableError) return renderCreateErrorPage("この短縮パスはすでに使われています。"); throw error; }
 }
 
-async function handlePublicGet(request: Request, env: Env, slug: string): Promise<Response> {
+async function handlePublicGet(request: Request, env: Env, slug: string, ctx?: Pick<ExecutionContext, "waitUntil">): Promise<Response> {
   const target = await requirePublicTarget(env, slug); if (target instanceof Response) return target;
   const { link, entry } = target; const previewMode = isScheduledTargetConfigured(link.scheduled_target_url, link.switch_at) ? "none" : (entry?.preview_mode ?? link.preview_mode);
   if (isPreviewRequest(request)) { if (isOpenLimitReached(link)) return renderTerminalUnavailable(terminalMessageFor(target)); if (previewMode === "none" || isLocked(link) || Boolean(link.passphrase_hash)) return renderPreviewUnavailable(); return renderOgPreview(request, target); }
   if (isLocked(link)) return renderLockedPage(link.unlock_at!);
   if (link.passphrase_hash && !(await hasUnlockCookie(request, target))) return renderPassphrasePage(target);
   if (isOpenLimitReached(link)) return renderLimitReachedResponse(target);
-  return consumeOpenAndRedirect(request, env, target);
+  const response = await consumeOpenAndRedirect(request, env, target);
+  if (ctx && slug === "snkisk-status-check" && entry === null && link.slug === slug &&
+      link.target_url === "https://snkisk.com/" && link.deleted_at === null && link.admin_paused_at === null &&
+      link.one_time === 0 && link.open_count === 0 && link.used_at === null && link.max_open_count === null &&
+      link.scheduled_target_url === null && link.switch_at === null && link.limit_reached_target_url === null &&
+      link.passphrase_hash === null && link.unlock_at === null && link.expires_at === null &&
+      link.receipt_required === 0 && link.share_card_enabled === 0 && link.preview_mode === "none" &&
+      link.state_version === 0 && link.updated_at === null) {
+    return correlate(request, response, env.OBSERVATIONS, env.DEPLOYMENT?.id, ctx);
+  }
+  return response;
 }
 async function handleUnlock(request: Request, env: Env, slug: string): Promise<Response> {
   const target = await requirePublicTarget(env, slug); if (target instanceof Response) return target; const { link } = target;
