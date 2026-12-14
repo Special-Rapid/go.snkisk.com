@@ -1,0 +1,10 @@
+# Short links in a disposable Worker
+
+Install the locked dependencies with `npm ci --ignore-scripts`, install Chromium with `npx --no-install playwright install chromium`, then run `npm run qa:browser`. Use Node 22.24.0. To check another installed engine locally, set `QA_BROWSER=firefox` or `QA_BROWSER=webkit`. Run one engine at a time. Each run writes the current report and screenshots to the ignored `output/browser/` directory. CI runs Chromium and keeps synthetic captures for six days.
+
+- [Runtime](runtime.mts) bundles the Worker with a local dry run, creates a temporary D1 instance from the schema and checks the trigger count. Only the module clock is fixed. SQLite and the browser keep their own clocks. Access identities, signing material and challenge responses are test fixtures. The Worker has no live upstreams.
+- [Link checks](links.mts) compare the redirect response and persisted counters with a small independent model. Nine cases straddle exact millisecond boundaries. Another 96 cases use a fixed seed. The two concurrent tests distinguish an exhausted link from a configured overflow destination. No client follows an external redirect.
+- [Browser checks](browser.mts) use an ephemeral loopback server. They decode a generated QR code, create a link through the admin form, check the audit event and open the public URL. They also cover date markup, search parameters, delayed responses, one simulated IME session, recovery from HTTP 503, locale and theme persistence, and the narrow layout at 200% root text size. These checks do not exercise a physical keyboard IME, a real camera, an Access account or the live service.
+- [Filter tests](../test/admin-filter.test.mts) simulate even an aborted request returning late. A real browser can cancel the connection before the response arrives.
+
+Rebuild the embedded script with `npm run build:locked-page` after changing [the admin filter](../browser/admin-filter.ts). Include `npm run check:locked-page`, `npm run typecheck` and `npm test` in local verification.

@@ -1,6 +1,8 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
+    "noImplicitOverride": true,
+    "exactOptionalPropertyTypes": true,
     "types": ["node"]
   },
   "include": ["tools/**/*.mts"]
