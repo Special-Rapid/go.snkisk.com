@@ -45,7 +45,9 @@ test("one-use response correlation is independent of caller headers and link con
       await Promise.all(pending);
       const event=events.at(-1);
       assert.ok(event);
-      assert.deepEqual(event,{request:hash("request-v1:"+nonce).slice(0,32),resource:hash(href),
+      assert.ok(Number.isSafeInteger(event.trace.start) && event.trace.start>0 && event.trace.start<=event.at);
+      assert.deepEqual(event,{trace:{v:1,start:event.trace.start,
+        steps:["validate","read","active","unlocked","public","unlimited","redirect"]},request:hash("request-v1:"+nonce).slice(0,32),resource:hash(href),
         measurement:hash("measurement-v1:"+nonce+":"+hash(href)).slice(0,32),target:host,deployment:id,
         at:event.at,method:"GET",status:302});
     }

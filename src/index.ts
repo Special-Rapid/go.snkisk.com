@@ -1,4 +1,4 @@
-import { correlate, type Receiver } from "./observation.ts";
+import { correlate, type Receiver, type DirectTrace } from "./observation.ts";
 import { listingResponse } from "./listing.ts";
 import { adminFilterCode } from "./admin-filter-script.ts";
 import { layoutTailCode } from "./layout-tail-script.ts";
@@ -872,21 +872,25 @@ async function handleCreate(request: Request, env: Env): Promise<Response> {
 }
 
 async function handlePublicGet(request: Request, env: Env, slug: string, ctx?: Pick<ExecutionContext, "waitUntil">): Promise<Response> {
-  const target = await requirePublicTarget(env, slug); if (target instanceof Response) return target;
+  const trace: DirectTrace | undefined = ctx && env.OBSERVATIONS && slug === "snkisk-status-check"
+    ? { v:1, start:Date.now(), steps:[] } : undefined;
+  const target = await requirePublicTarget(env, slug, trace); if (target instanceof Response) return target;
   const { link, entry } = target; const previewMode = isScheduledTargetConfigured(link.scheduled_target_url, link.switch_at) ? "none" : (entry?.preview_mode ?? link.preview_mode);
   if (isPreviewRequest(request)) { if (isOpenLimitReached(link)) return renderTerminalUnavailable(terminalMessageFor(target)); if (previewMode === "none" || isLocked(link) || Boolean(link.passphrase_hash)) return renderPreviewUnavailable(); return renderOgPreview(request, target); }
   if (isLocked(link)) return renderLockedPage(link.unlock_at!);
+  trace?.steps.push("unlocked");
   if (link.passphrase_hash && !(await hasUnlockCookie(request, target))) return renderPassphrasePage(target);
+  trace?.steps.push("public");
   if (isOpenLimitReached(link)) return renderLimitReachedResponse(target);
-  const response = await consumeOpenAndRedirect(request, env, target);
-  if (ctx && slug === "snkisk-status-check" && entry === null && link.slug === slug &&
+  const response = await consumeOpenAndRedirect(request, env, target, trace);
+  if (trace && ctx && slug === "snkisk-status-check" && entry === null && link.slug === slug &&
       link.target_url === "https://snkisk.com/" && link.deleted_at === null && link.admin_paused_at === null &&
       link.one_time === 0 && link.open_count === 0 && link.used_at === null && link.max_open_count === null &&
       link.scheduled_target_url === null && link.switch_at === null && link.limit_reached_target_url === null &&
       link.passphrase_hash === null && link.unlock_at === null && link.expires_at === null &&
       link.receipt_required === 0 && link.share_card_enabled === 0 && link.preview_mode === "none" &&
       link.state_version === 0 && link.updated_at === null) {
-    return correlate(request, response, env.OBSERVATIONS, env.DEPLOYMENT?.id, ctx);
+    return correlate(request, response, env.OBSERVATIONS, env.DEPLOYMENT?.id, ctx, trace);
   }
   return response;
 }
@@ -899,7 +903,7 @@ async function handleUnlock(request: Request, env: Env, slug: string): Promise<R
   headers.append("Set-Cookie", `${unlockCookieName(target.slug)}=${token}; Max-Age=${UNLOCK_COOKIE_SECONDS}; Path=/; HttpOnly; SameSite=Lax${new URL(request.url).protocol === "https:" ? "; Secure" : ""}`);
   return redirectResponse(buildShortUrl(request, target.slug), headers);
 }
-async function consumeOpenAndRedirect(request: Request, env: Env, initialTarget: PublicTarget): Promise<Response> {
+async function consumeOpenAndRedirect(request: Request, env: Env, initialTarget: PublicTarget, trace?: DirectTrace): Promise<Response> {
   let target = initialTarget;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const { link, entry } = target;
@@ -907,16 +911,29 @@ async function consumeOpenAndRedirect(request: Request, env: Env, initialTarget:
     if (link.passphrase_hash && !(await hasUnlockCookie(request, target))) return renderPassphrasePage(target);
     if (isOpenLimitReached(link)) return renderLimitReachedResponse(target);
     const destinationKind = activeDestinationKind(link);
-    if (!hasOpenLimit(link)) return redirectResponse(destinationForKind(link, destinationKind));
+    if (!hasOpenLimit(link)) {
+      trace?.steps.push("unlimited");
+      const response = redirectResponse(destinationForKind(link, destinationKind));
+      trace?.steps.push("redirect");
+      return response;
+    }
+    trace?.steps.push("write");
     const opened = await env.DB.prepare(`UPDATE links SET open_count=open_count+1,used_at=CASE WHEN open_count+1>=max_open_count THEN CURRENT_TIMESTAMP ELSE used_at END WHERE id=? AND deleted_at IS NULL AND state_version=? AND (expires_at IS NULL OR julianday(expires_at)>julianday(?)) AND open_count<max_open_count AND (? IS NULL OR EXISTS (SELECT 1 FROM audience_entries WHERE id=? AND parent_link_id=links.id AND deleted_at IS NULL AND state_version=? AND (expires_at IS NULL OR julianday(expires_at)>julianday(?)))) RETURNING id,slug,target_url,manage_key,one_time,used_at,max_open_count,open_count,limit_reached_target_url,scheduled_target_url,switch_at,unlock_at,expires_at,ended_message,receipt_required,receipt_confirmed_at,passphrase_salt,passphrase_hash,passphrase_iterations,share_card_enabled,share_card_title,share_card_description,preview_mode,og_title,og_description,og_image_url,state_version,created_at,updated_at,deleted_at`).bind(link.id, link.state_version, new Date().toISOString(), entry?.id ?? null, entry?.id ?? null, entry?.state_version ?? null, new Date().toISOString()).first<Link>();
     if (opened) return redirectResponse(destinationForKind(opened, destinationKind));
     const refreshed = await requirePublicTarget(env, target.slug); if (refreshed instanceof Response) return refreshed; target = refreshed;
   }
   return renderErrorPage(409, "Conflict", "リンク設定が更新されました。もう一度開いてください。");
 }
-async function requirePublicTarget(env: Env, slug: string): Promise<PublicTarget | Response> {
+async function requirePublicTarget(env: Env, slug: string, trace?: DirectTrace): Promise<PublicTarget | Response> {
   if (!isValidSlug(slug)) return renderErrorPage(404, "Not Found", "この短縮URLは存在しません。");
-  const link = await getLinkBySlug(env, slug); if (link) return isLinkExpired(link) ? renderTerminalUnavailable(link.ended_message) : { link, entry: null, slug };
+  trace?.steps.push("validate");
+  const link = await getLinkBySlug(env, slug);
+  trace?.steps.push("read");
+  if (link) {
+    if (isLinkExpired(link)) return renderTerminalUnavailable(link.ended_message);
+    trace?.steps.push("active");
+    return { link, entry: null, slug };
+  }
   const entryTarget = await getAudiencePublicTarget(env, slug); if (!entryTarget) return renderErrorPage(404, "Not Found", "この短縮URLは存在しません。");
   if (isLinkExpired(entryTarget.link)) return renderTerminalUnavailable(entryTarget.link.ended_message);
   if (isEntryExpired(entryTarget.entry!)) return renderTerminalUnavailable(entryTarget.entry!.ended_message);
