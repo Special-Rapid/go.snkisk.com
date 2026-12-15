@@ -1,3 +1,8 @@
+export interface DirectTrace {
+  v: 1;
+  start: number;
+  steps: ("validate"|"read"|"active"|"unlocked"|"public"|"unlimited"|"redirect"|"write"|"outbound")[];
+}
 export interface Observation {
   request: string;
   measurement: string;
@@ -7,6 +12,7 @@ export interface Observation {
   method: "GET";
   status: 302;
   at: number;
+  trace: DirectTrace;
 }
 export interface Receiver {
   observeRedirect(event: Observation): Promise<void>;
@@ -19,7 +25,7 @@ async function digest(value: string) {
 
 // Called only for an unchanged direct link after normal access checks.
 export function correlate(request: Request, response: Response, receiver: Receiver | undefined,
-  deployment: string | undefined, ctx?: Pick<ExecutionContext, "waitUntil">): Response {
+  deployment: string | undefined, ctx: Pick<ExecutionContext, "waitUntil">, trace: DirectTrace): Response {
   if (!ctx || !receiver || !deployment || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(deployment)) return response;
   const url = request.url;
   const target = url === "https://go.snkisk.com/snkisk-status-check" ? "go" :
@@ -34,7 +40,7 @@ export function correlate(request: Request, response: Response, receiver: Receiv
       const resource = await digest(url);
       const id = (await digest("request-v1:" + nonce)).slice(0, 32);
       const measurement = (await digest("measurement-v1:" + nonce + ":" + resource)).slice(0, 32);
-      await receiver.observeRedirect({request: id, measurement, target, resource, deployment, method:"GET", status:302, at});
+      await receiver.observeRedirect({request: id, measurement, target, resource, deployment, method:"GET", status:302, at, trace});
     };
     ctx.waitUntil(deliver().catch(() => {}));
     response.headers.set("X-Snkisk-Audit-Receipt", nonce);
