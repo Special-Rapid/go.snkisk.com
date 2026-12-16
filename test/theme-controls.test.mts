@@ -1,3 +1,4 @@
+import { requiredFixture } from "./required-fixture.mts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
@@ -24,7 +25,7 @@ function page(theme?: string, lang = "en", legacy = false) {
     changeSystem(dark:boolean) { system.matches=dark;for(const fn of changes)fn(); },
   };
 }
-test("未設定・不正themeはautoへ戻し現在OSを表示する",()=>{for(const theme of [undefined,"invalid",""]){const p=page(theme);p.start();assert.equal(p.root.dataset.theme,"auto");assert.equal(p.root.style.colorScheme,"light dark");assert.equal(p.status.textContent,"Current theme: Auto (Light)");assert(p.radios[0].checked);assert.equal(p.summary.attributes.get("aria-label"),"Choose theme");assert.equal(p.stored.size,0);}});
+test("未設定・不正themeはautoへ戻し現在OSを表示する",()=>{for(const theme of [undefined,"invalid",""]){const p=page(theme);p.start();assert.equal(p.root.dataset.theme,"auto");assert.equal(p.root.style.colorScheme,"light dark");assert.equal(p.status.textContent,"Current theme: Auto (Light)");assert(requiredFixture(p.radios[0]).checked);assert.equal(p.summary.attributes.get("aria-label"),"Choose theme");assert.equal(p.stored.size,0);}});
 test("manual選択は保存・menu閉じ・summary focusを維持する",()=>{const p=page("auto");p.start();p.select("dark");assert.equal(p.root.dataset.theme,"dark");assert.equal(p.root.style.colorScheme,"dark");assert.equal(p.status.textContent,"Current theme: Dark");assert.equal(p.stored.get("go_theme"),"dark");assert.equal(p.menu.open,false);assert.equal(p.summary.focused,1);});
 test("autoだけOS変更へ追従しlegacy listenerも維持する",()=>{for(const legacy of [false,true]){const p=page("auto","en",legacy);p.start();p.changeSystem(true);assert.equal(p.status.textContent,"Current theme: Auto (Dark)");p.select("light");p.changeSystem(false);assert.equal(p.status.textContent,"Current theme: Light");p.select("auto");p.changeSystem(true);assert.equal(p.status.textContent,"Current theme: Auto (Dark)");}});
 test("同期時の言語を使いlabelと選択名を更新する",()=>{const p=page("auto","ja");p.start();assert.equal(p.status.textContent,"現在のテーマ: 自動 (ライト)");assert.equal(p.labels.get("[data-locale-label]")?.textContent,"言語");p.root.lang="en";p.changeSystem(true);assert.equal(p.labels.get("[data-locale-label]")?.textContent,"Language");assert.equal(p.status.textContent,"Current theme: Auto (Dark)");});

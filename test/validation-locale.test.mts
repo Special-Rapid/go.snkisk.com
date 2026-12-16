@@ -1,3 +1,4 @@
+import { requiredFixture } from "./required-fixture.mts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
@@ -54,14 +55,14 @@ function page(lang: string) {
 
 
 
-const japanese = ["有効なURLを入力してください。", "有効な短縮パスを入力してください。", "切替日時が正しくありません。", "転送先の切替には、切替後URLと切替日時の両方を入力してください。", "切替後の転送先URLが有効ではありません。", "公開開始日時が正しくありません。", "共有期限が正しくありません。", "上限到達後の転送を使うには、利用回数の上限を設定してください。", "上限到達後の転送先URLが有効ではありません。", "合言葉は256文字以内にしてください。", "SNSプレビューの設定が正しくありません。", "転送先のOG情報を取得できませんでした。HTTPSの公開HTMLページを指定してください。", "指定プレビューにはタイトルと説明を入力してください。", "SNSプレビューのタイトルまたは説明が長すぎます。", "プレビュー画像には公開HTTPS URLを入力してください。", "入口の短縮パスを入力してください。", "入口のSNSプレビュー設定が正しくありません。", "親リンクの転送先からOG情報を取得できませんでした。", "入口の指定プレビューには適切なタイトルと説明を入力してください。", "入口のプレビュー画像には公開HTTPS URLを入力してください。", "合言葉の変更と解除を同時には行えません。", "入口は存在しません。"];
+const japanese = ["有効なURLを入力してください。", "有効な短縮パスを入力してください。", "切替日時が正しくありません。", "転送先の切替には、切替後URLと切替日時の両方を入力してください。", "切替後の転送先URLが有効ではありません。", "公開開始日時が正しくありません。", "共有期限が正しくありません。", "上限到達後の転送を使うには、利用回数の上限を設定してください。", "上限到達後の転送先URLが有効ではありません。", "合言葉は256文字以内にしてください。", "SNSプレビューの設定が正しくありません。", "転送先のOG情報を取得できませんでした。HTTPSの公開HTMLページを指定してください。", "指定プレビューにはタイトルと説明を入力してください。", "SNSプレビューのタイトルまたは説明が長すぎます。", "プレビュー画像には公開HTTPS URLを入力してください。", "入口の短縮パスを入力してください。", "入口のSNSプレビュー設定が正しくありません。", "親リンクの転送先からOG情報を取得できませんでした。", "入口の指定プレビューには適切なタイトルと説明を入力してください。", "入口のプレビュー画像には公開HTTPS URLを入力してください。", "合言葉の変更と解除を同時には行えません。", "入口は存在しません。"] as const;
 const english = ["Enter a valid URL.", "Enter a valid short path.", "The switch time is invalid.", "Enter both the destination after switching and the switch time.", "The destination after switching is invalid.", "The availability time is invalid.", "The expiration time is invalid.", "Set a usage limit to use the after-limit redirect.", "The destination after the limit is invalid.", "The passphrase must be 256 characters or fewer.", "The social preview setting is invalid.", "Could not fetch preview data from the destination. Use a public HTTPS HTML page.", "Enter a title and description for the custom preview.", "The social preview title or description is too long.", "Enter a public HTTPS URL for the preview image.", "Enter an entry short path.", "The entry social preview setting is invalid.", "Could not fetch preview data from the parent destination.", "Enter a valid title and description for the entry preview.", "Enter a public HTTPS URL for the entry preview image.", "You cannot change and remove the passphrase at the same time.", "This entry does not exist."];
 
 test("初回en以外は後続enでも開始しない", () => {
  for(const lang of ["ja","en-US","", "fr"]){const view=page(lang);view.start();view.document.documentElement.lang="en";assert.deepEqual(view.frames,[]);assert.deepEqual(view.observed,[]);assert.deepEqual(view.dateTrace,[]);}
 });
 test("RAFは22固定文言と前後空白を翻訳し、後続langを再判定しない", () => {
- const view=page("en"),nodes=japanese.map(value=>new MockText(` ${value}\n`,view.body));view.start();view.document.documentElement.lang="ja";view.tick();assert.deepEqual(nodes.map(node=>node.nodeValue),english.map(value=>` ${value}\n`));assert.deepEqual(Object.keys(view.observed[0].options),["subtree","childList","characterData"]);
+ const view=page("en"),nodes=japanese.map(value=>new MockText(` ${value}\n`,view.body));view.start();view.document.documentElement.lang="ja";view.tick();assert.deepEqual(nodes.map(node=>node.nodeValue),english.map(value=>` ${value}\n`));assert.deepEqual(Object.keys(requiredFixture(view.observed[0]).options),["subtree","childList","characterData"]);
 });
 test("4正規表現の文言と数字を変換し、未知値を保持する", () => {
  const view=page("en"),inputs=["利用回数の上限は1,234回以下で入力してください。","利用回数の上限は1以上の整数で入力してください。","終了後メッセージは240文字以内にしてください。","入口ラベルは1〜32文字で入力してください。"],expected=["The usage limit must be 1,234 or fewer.","The usage limit must be a whole number of at least 1.","The unavailable message must be 240 characters or fewer.","The entry label must contain 1 to 32 characters."];

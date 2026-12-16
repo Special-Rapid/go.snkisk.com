@@ -1,3 +1,4 @@
+import { requiredFixture } from "./required-fixture.mts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
@@ -49,7 +50,7 @@ test("初回RAFは5文言と空白を保持して翻訳し、後続言語を再�
   const values = [" 指定日時以降の転送先URL\n", "SNSプレビューは付けません。", "保存時に転送先ページからSNSプレビュー情報を取得します。", "アクセス時点の転送先URLをSNSプレビューに表示します。", "タイトルと説明を入力してください。"];
   const nodes = values.map(value => new MockText(value, view.body)); view.start(); assert.deepEqual(view.roots, []); view.document.documentElement.lang = "ja"; view.tick();
   assert.deepEqual(nodes.map(node => node.nodeValue), [" Destination from the selected time\n", "No social preview is added.", "The preview is imported from the destination when you save.", "The destination URL at the time of access is shown in the social preview.", "Enter a title and description."]);
-  assert.equal(view.observed[0].root, view.body); assert.equal(view.observed[0].options.subtree, true); assert.equal(view.observed[0].options.childList, true); assert.equal(view.observed[0].options.characterData, true); assert.equal(Object.keys(view.observed[0].options).length, 3);
+  assert.equal(requiredFixture(view.observed[0]).root, view.body); assert.equal(requiredFixture(view.observed[0]).options.subtree, true); assert.equal(requiredFixture(view.observed[0]).options.childList, true); assert.equal(requiredFixture(view.observed[0]).options.characterData, true); assert.equal(Object.keys(requiredFixture(view.observed[0]).options).length, 3);
 });
 
 test("追加textはそのNodeだけを変換し、追加Elementは配下を走査する", () => {

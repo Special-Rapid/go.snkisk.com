@@ -1,3 +1,4 @@
+import { requiredFixture } from "./required-fixture.mts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
@@ -44,7 +45,7 @@ function page(lang: string) {
 
 
 
-const japanese = ["共有の条件やタイミングも設定できる短縮URLです。", "最初の相手別の入口を追加（任意）", "アクセス履歴・IPアドレス・User-Agentは保存しません。利用回数制限を設定した場合のみ、累計利用回数を保持します。"];
+const japanese = ["共有の条件やタイミングも設定できる短縮URLです。", "最初の相手別の入口を追加（任意）", "アクセス履歴・IPアドレス・User-Agentは保存しません。利用回数制限を設定した場合のみ、累計利用回数を保持します。"] as const;
 const english = ["A short link with optional sharing conditions and timing.", "Add the first audience entry (optional)", "Access history, IP addresses, and User-Agent strings are not stored. An aggregate usage count is kept only when a usage limit is set."];
 
 test("初回en以外では開始せず、後続enでもRAF・監視を追加しない", () => {
@@ -55,8 +56,8 @@ test("RAFは3文言と空白を保持し、開始後の言語変更を再判定�
   const view = page("en"), nodes = japanese.map(value => new MockText(` ${value}\n`, view.body));
   view.start(); assert.deepEqual(view.roots, []); view.document.documentElement.lang = "ja"; view.tick();
   assert.deepEqual(nodes.map(node => node.nodeValue), english.map(value => ` ${value}\n`));
-  assert.equal(view.observed[0].root, view.body); assert.deepEqual(Object.keys(view.observed[0].options), ["subtree", "childList", "characterData"]);
-  assert.equal(view.observed[0].options.subtree, true); assert.equal(view.observed[0].options.childList, true); assert.equal(view.observed[0].options.characterData, true);
+  assert.equal(requiredFixture(view.observed[0]).root, view.body); assert.deepEqual(Object.keys(requiredFixture(view.observed[0]).options), ["subtree", "childList", "characterData"]);
+  assert.equal(requiredFixture(view.observed[0]).options.subtree, true); assert.equal(requiredFixture(view.observed[0]).options.childList, true); assert.equal(requiredFixture(view.observed[0]).options.characterData, true);
 });
 
 test("自身または祖先のdata-no-i18nはRAF・直接変換・追加Element走査を除外する", () => {

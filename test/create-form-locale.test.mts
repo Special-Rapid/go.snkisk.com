@@ -1,3 +1,4 @@
+import { requiredFixture } from "./required-fixture.mts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
@@ -44,7 +45,7 @@ function page(lang: string) {
 
 
 
-const japanese = ["最初の転送先URL", "詳細設定（任意）", "設定内容", "利用可能な条件", "利用開始日時", "有効期限", "利用回数無制限", "転送ルール", "アクセス保護", "終了時の表示", "表示設定", "最初の相手別入口", "今すぐ利用可能", "有効期限なし", "合言葉なし", "転送ルールなし", "転送先URLを入力してください", "優先順位: 有効期限 → 利用開始・合言葉 → 利用回数上限 → 指定日時以降の転送先", "利用開始日時・有効期限・利用回数を設定できます。", "条件に応じて転送先を切り替えます。", "上限に達する最後の1回は現在の転送先へ開きます。利用回数の上限も設定してください。", "選択した方法でSNSプレビューを設定します。", "利用できる期間", "指定した期間のみ有効", "開始日時", "終了日時", "どちらか一方だけでも設定できます。終了後は下記の「終了時の表示」が適用されます。", "回数制限", "アクセスできる回数の上限", "上限回数", "通常アクセスのみ数えます。SNSプレビューは数えません。", "上限到達後の動作", "リンクを終了（終了メッセージを表示）", "別のURLへ転送", "転送先URL", "日時で転送先を変更", "指定日時以降に別URLへ転送", "日時と転送先URLの両方を入力してください。", "合言葉で保護", "合言葉を入力した人だけに公開", "動作ルール", "利用開始・アクセス保護", "リンクを利用できなくなったときの案内", "SNSで共有したときのプレビュー", "相手・用途別の入口URLを同時に作成"];
+const japanese = ["最初の転送先URL", "詳細設定（任意）", "設定内容", "利用可能な条件", "利用開始日時", "有効期限", "利用回数無制限", "転送ルール", "アクセス保護", "終了時の表示", "表示設定", "最初の相手別入口", "今すぐ利用可能", "有効期限なし", "合言葉なし", "転送ルールなし", "転送先URLを入力してください", "優先順位: 有効期限 → 利用開始・合言葉 → 利用回数上限 → 指定日時以降の転送先", "利用開始日時・有効期限・利用回数を設定できます。", "条件に応じて転送先を切り替えます。", "上限に達する最後の1回は現在の転送先へ開きます。利用回数の上限も設定してください。", "選択した方法でSNSプレビューを設定します。", "利用できる期間", "指定した期間のみ有効", "開始日時", "終了日時", "どちらか一方だけでも設定できます。終了後は下記の「終了時の表示」が適用されます。", "回数制限", "アクセスできる回数の上限", "上限回数", "通常アクセスのみ数えます。SNSプレビューは数えません。", "上限到達後の動作", "リンクを終了（終了メッセージを表示）", "別のURLへ転送", "転送先URL", "日時で転送先を変更", "指定日時以降に別URLへ転送", "日時と転送先URLの両方を入力してください。", "合言葉で保護", "合言葉を入力した人だけに公開", "動作ルール", "利用開始・アクセス保護", "リンクを利用できなくなったときの案内", "SNSで共有したときのプレビュー", "相手・用途別の入口URLを同時に作成"] as const;
 const english = ["Initial destination URL", "Advanced settings (optional)", "Settings summary", "Availability conditions", "Available from", "Expiration", "Unlimited uses", "Redirect rules", "Access protection", "End display", "Display settings", "First audience entry", "Available now", "No expiration", "No passphrase", "No redirect rules", "Enter a destination URL", "Priority: expiration → availability/passphrase → usage limit → scheduled destination", "Set availability, expiration, and usage limits.", "Switch the destination based on conditions.", "The final allowed visit opens the current destination. Also set a usage limit.", "Configure the social preview with the selected method.", "Availability window", "Only available during the selected window", "Start time", "End time", "You can set either time independently. The end display below is used after expiration.", "Usage limit", "Maximum number of allowed visits", "Maximum uses", "Only normal visits count. Social previews do not count.", "After-limit action", "End the link (show the end message)", "Redirect to another URL", "Destination URL", "Change destination by time", "Redirect to another URL from the selected time", "Enter both a time and a destination URL.", "Protect with a passphrase", "Only people with the passphrase can access it.", "Behavior rules", "Availability and access protection", "A message shown when the link ends", "Social preview shown when shared", "Create one audience- or purpose-specific entry URL"];
 
 test("初回en以外は後続enでもRAF・監視を開始しない", () => {
@@ -52,8 +53,8 @@ test("初回en以外は後続enでもRAF・監視を開始しない", () => {
 });
 test("RAFは45文言を前後空白付きで変換し、監視3項目を維持する", () => {
   const view=page("en"),nodes=japanese.map(value=>new MockText(` ${value}\n`,view.body)); view.start(); assert.deepEqual(view.roots,[]); view.tick();
-  assert.deepEqual(nodes.map(node=>node.nodeValue),english.map(value=>` ${value}\n`)); assert.equal(view.observed[0].root,view.body);
-  assert.deepEqual(Object.keys(view.observed[0].options),["subtree","childList","characterData"]); assert.equal(view.observed[0].options.subtree,true); assert.equal(view.observed[0].options.childList,true); assert.equal(view.observed[0].options.characterData,true);
+  assert.deepEqual(nodes.map(node=>node.nodeValue),english.map(value=>` ${value}\n`)); assert.equal(requiredFixture(view.observed[0]).root,view.body);
+  assert.deepEqual(Object.keys(requiredFixture(view.observed[0]).options),["subtree","childList","characterData"]); assert.equal(requiredFixture(view.observed[0]).options.subtree,true); assert.equal(requiredFixture(view.observed[0]).options.childList,true); assert.equal(requiredFixture(view.observed[0]).options.characterData,true);
 });
 test("開始後も変換ごとにlangを再判定し、enに戻った通知で変換を再開する", () => {
   const view=page("en"),node=new MockText(japanese[0],view.body);view.start();view.document.documentElement.lang="ja";view.tick();assert.equal(node.nodeValue,japanese[0]);view.character(node);view.mutate(node);assert.equal(node.nodeValue,japanese[0]);

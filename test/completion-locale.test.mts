@@ -1,3 +1,4 @@
+import { requiredFixture } from "./required-fixture.mts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
@@ -44,7 +45,7 @@ function page(lang: string) {
 
 
 
-const japanese = ["リンクの作成・管理にはCloudflare Turnstileによる確認が必要です。送信時にCloudflareのプライバシーポリシーと利用規約が適用されます。", "短縮URLを作成する前に、転送先URLを入力してください。", "相手別の入口を追加", "入口を更新する", "親リンクの転送先ページからOG情報を取り込む", "現在の親リンクの転送先URLを表示する", "リンク設定が更新されました。もう一度開いてください。", "相手別の入口を追加しました。", "入口を更新しました。", "入口を削除しました。短縮パスは再利用できません。", "この入口は存在しません。"];
+const japanese = ["リンクの作成・管理にはCloudflare Turnstileによる確認が必要です。送信時にCloudflareのプライバシーポリシーと利用規約が適用されます。", "短縮URLを作成する前に、転送先URLを入力してください。", "相手別の入口を追加", "入口を更新する", "親リンクの転送先ページからOG情報を取り込む", "現在の親リンクの転送先URLを表示する", "リンク設定が更新されました。もう一度開いてください。", "相手別の入口を追加しました。", "入口を更新しました。", "入口を削除しました。短縮パスは再利用できません。", "この入口は存在しません。"] as const;
 const english = ["Creating and managing links requires Cloudflare Turnstile verification. Cloudflare's Privacy Policy and Terms of Service apply when you submit.", "Enter a destination URL before creating a short link.", "Add an audience entry", "Update entry", "Import preview from the parent destination", "Show the current parent destination URL", "The link settings changed. Please open the link again.", "Audience entry added.", "Entry updated.", "Entry deleted. Its short path cannot be reused.", "This entry does not exist."];
 
 test("初回en以外では開始せず、後続enでもRAF・監視を追加しない", () => {
@@ -55,8 +56,8 @@ test("RAFは一致する11文言と空白を保持し、開始後の言語変更
   const view = page("en"), nodes = japanese.map(value => new MockText(` ${value}\n`, view.body));
   view.start(); assert.deepEqual(view.roots, []); view.document.documentElement.lang = "ja"; view.tick();
   assert.deepEqual(nodes.map(node => node.nodeValue), english.map(value => ` ${value}\n`));
-  assert.equal(view.observed[0].root, view.body); assert.deepEqual(Object.keys(view.observed[0].options), ["subtree", "childList", "characterData"]);
-  assert.equal(view.observed[0].options.subtree, true); assert.equal(view.observed[0].options.childList, true); assert.equal(view.observed[0].options.characterData, true);
+  assert.equal(requiredFixture(view.observed[0]).root, view.body); assert.deepEqual(Object.keys(requiredFixture(view.observed[0]).options), ["subtree", "childList", "characterData"]);
+  assert.equal(requiredFixture(view.observed[0]).options.subtree, true); assert.equal(requiredFixture(view.observed[0]).options.childList, true); assert.equal(requiredFixture(view.observed[0]).options.characterData, true);
 });
 
 test("自身または祖先のdata-no-i18nはRAF・直接変換・追加Element走査を除外する", () => {

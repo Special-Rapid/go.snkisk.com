@@ -1,3 +1,4 @@
+import { requiredFixture } from "./required-fixture.mts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createContext, runInContext } from "node:vm";
@@ -28,7 +29,7 @@ function page(lang: string, texts: (string | null)[] = ["動作を変える条�
 test("見出し翻訳は遅延実行時のlangがenのときだけ始まる", () => {
   const view = page("ja");
   assert.equal(view.timers.length, 1);
-  assert.equal(view.elements[0].textContent, "動作を変える条件");
+  assert.equal(requiredFixture(view.elements[0]).textContent, "動作を変える条件");
   view.document.documentElement.lang = "en";
   view.tick();
   assert.deepEqual(view.elements.map(e => e.textContent), ["Conditions that change behavior", "Expiration", "未知", "", null]);
@@ -44,7 +45,7 @@ test("en以外で初回timerが終わると後続イベントの翻訳を登録�
     view.dispatch("input");
     assert.equal(view.timers.length, 0);
     assert.deepEqual(view.listeners, []);
-    assert.equal(view.elements[0].textContent, "動作を変える条件");
+    assert.equal(requiredFixture(view.elements[0]).textContent, "動作を変える条件");
   }
 });
 
@@ -52,18 +53,18 @@ test("inputとchangeは即時変更せず各timerで再翻訳し、後続langは
   const view = page("en");
   view.tick();
   view.document.documentElement.lang = "ja";
-  view.elements[0].textContent = "回数制限";
-  view.countElements[0].textContent = "現在 7回";
+  requiredFixture(view.elements[0]).textContent = "回数制限";
+  requiredFixture(view.countElements[0]).textContent = "現在 7回";
   view.dispatch("input");
   view.dispatch("change");
-  assert.equal(view.elements[0].textContent, "回数制限");
+  assert.equal(requiredFixture(view.elements[0]).textContent, "回数制限");
   assert.equal(view.timers.length, 2);
   view.tick();
-  assert.equal(view.elements[0].textContent, "Open limit");
-  assert.equal(view.countElements[0].textContent, "Current 7 visits");
-  view.elements[0].textContent = "リンクを終了";
+  assert.equal(requiredFixture(view.elements[0]).textContent, "Open limit");
+  assert.equal(requiredFixture(view.countElements[0]).textContent, "Current 7 visits");
+  requiredFixture(view.elements[0]).textContent = "リンクを終了";
   view.tick();
-  assert.equal(view.elements[0].textContent, "End the link");
+  assert.equal(requiredFixture(view.elements[0]).textContent, "End the link");
 });
 
 test("既知8文言・複数同文言・countの境界と対象なしを維持する", () => {
