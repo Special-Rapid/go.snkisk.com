@@ -47,7 +47,10 @@ const entries = [
   { source: "extension-create", target: "extension-create-script", symbol: "extensionCreateCode" },
   { source: "layout-tail", target: "layout-tail-script", symbol: "layoutTailCode" },
 ];
-if (parsed.fileNames.length !== entries.length || parsed.fileNames.some((name, index) => resolve(name) !== join(root, `browser/${entries[index].source}.ts`))) {
+if (parsed.fileNames.length !== entries.length || parsed.fileNames.some((name, index) => {
+  const entry = entries[index];
+  return !entry || resolve(name) !== join(root, `browser/${entry.source}.ts`);
+})) {
   throw new Error("登録されたブラウザー用の指定sourceだけを生成できます。");
 }
 const temporary = await mkdtemp(join(tmpdir(), "go-locked-page-build-"));

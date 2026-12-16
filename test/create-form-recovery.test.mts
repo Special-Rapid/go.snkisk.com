@@ -22,3 +22,15 @@ test("restoreは値種別を保ちtoggleのchange後にform input changeを送�
 test("不正JSONの復元失敗もfocusとform通知を維持しdraftは除去しない",()=>{const p=page("?restore=1","{bad"),target=new ElementMock(),details=new DetailsMock();target.details=details;p.ids.set("period",target);p.studio.dataset.createErrorFocus="period";p.start();assert(target.classes.has("has-server-error"));assert(details.open);assert.deepEqual(target.scrolled,[]);p.tick();assert.deepEqual(target.scrolled,["center"]);assert.deepEqual(p.calls,["get"]);assert.equal(p.form.events.length,2);});
 test("selectとtextareaも復元し保存の除外を復元へ追加しない",()=>{const p=page("?restore=1",JSON.stringify({values:{choice:false,area:null,passphrase:"injected-local-value"}})),select=new SelectMock(),area=new TextareaMock();select.name="choice";area.name="area";p.controls.push(select,area);const pass=p.input("passphrase");p.start();assert.equal(select.value,"false");assert.equal(area.value,"null");assert.equal(pass.value,"injected-local-value");});
 test("form型が違う場合はstorageとlistenerへ触れない",()=>{const p=page("?restore=1","{}");p.studio.one.set("form.create-form",new ElementMock());p.start();assert.deepEqual(p.calls,[]);assert.equal(p.form.listeners.size,0);});
+
+test("下書きの構造が不正でもエラー位置とフォーム通知を維持する", () => {
+  for (const draft of ["null", "[]", '{"values":[]}', '{"toggles":42}']) {
+    const p = page("?restore=1", draft), target = new ElementMock();
+    p.ids.set("period", target);
+    p.studio.dataset.createErrorFocus = "period";
+    p.start();
+    assert(target.classes.has("has-server-error"));
+    assert.deepEqual(p.calls, ["get"]);
+    assert.equal(p.form.events.length, 2);
+  }
+});

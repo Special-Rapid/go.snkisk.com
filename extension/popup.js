@@ -23,10 +23,17 @@ const downloadButtons = [...document.querySelectorAll("[data-qr-download]")];
 const text = (key) => copy[locale][key];
 function setStatus(message) { statusKey = ""; statusElement.textContent = message; }
 function setStatusKey(key) { statusKey = key; statusElement.textContent = text(key); }
+function isTheme(value) {
+    return value === "light" || value === "system" || value === "dark";
+}
+function isCopyKey(value) {
+    return value !== undefined && Object.prototype.hasOwnProperty.call(copy.ja, value);
+}
 function applyLocale() {
     document.documentElement.lang = locale;
-    document.querySelectorAll("[data-locale]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.locale === locale)));
-    document.querySelectorAll("[data-i18n]").forEach((element) => { element.textContent = text(element.dataset.i18n); });
+    document.querySelectorAll("[data-locale]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset['locale'] === locale)));
+    document.querySelectorAll("[data-i18n]").forEach((element) => { const key = element.dataset['i18n']; if (isCopyKey(key))
+        element.textContent = text(key); });
     if (statusKey)
         statusElement.textContent = text(statusKey);
     document.querySelector(".qr-downloads")?.setAttribute("aria-label", text("downloadQr"));
@@ -34,13 +41,15 @@ function applyLocale() {
         qr.alt = locale === "en" ? "QR code for the romanized short URL" : "ローマ字の短縮URLを開くQRコード";
 }
 function applyTheme() {
-    document.body.dataset.theme = theme;
+    document.body.dataset['theme'] = theme;
     const resolvedDark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", resolvedDark ? "#1d1713" : "#fffaf4");
     document.querySelectorAll("button[data-theme]").forEach((button) => {
-        const selected = button.dataset.theme === theme;
+        const selected = button.dataset['theme'] === theme;
         button.setAttribute("aria-pressed", String(selected));
-        button.setAttribute("aria-label", copy[locale][button.dataset.theme]);
+        const key = button.dataset['theme'];
+        if (isTheme(key))
+            button.setAttribute("aria-label", copy[locale][key]);
     });
 }
 async function loadPreferences() { try {
@@ -170,7 +179,7 @@ function rasterizeQr(mimeType) {
 }
 async function downloadQr(event) {
     const button = event.currentTarget;
-    const format = button.dataset.qrDownload;
+    const format = button.dataset['qrDownload'];
     if (!qrSvg || !format)
         return;
     button.disabled = true;
@@ -187,8 +196,10 @@ async function downloadQr(event) {
         button.disabled = false;
     }
 }
-document.querySelectorAll("[data-locale]").forEach((button) => button.addEventListener("click", () => { locale = button.dataset.locale; applyLocale(); applyTheme(); savePreferences({ popupLocale: locale }); }));
-document.querySelectorAll("button[data-theme]").forEach((button) => button.addEventListener("click", () => { theme = button.dataset.theme; applyTheme(); savePreferences({ popupTheme: theme }); }));
+document.querySelectorAll("[data-locale]").forEach((button) => button.addEventListener("click", () => { const next = button.dataset['locale']; if (next !== "en" && next !== "ja")
+    return; locale = next; applyLocale(); applyTheme(); savePreferences({ popupLocale: locale }); }));
+document.querySelectorAll("button[data-theme]").forEach((button) => button.addEventListener("click", () => { const next = button.dataset['theme']; if (!isTheme(next))
+    return; theme = next; applyTheme(); savePreferences({ popupTheme: theme }); }));
 copyButton.addEventListener("click", copyShortUrl);
 downloadButtons.forEach((button) => button.addEventListener("click", downloadQr));
 retry.addEventListener("click", () => requestCreation(true));
@@ -212,8 +223,8 @@ window.addEventListener("message", async (event) => {
 });
 (async () => {
     const preferences = await loadPreferences();
-    locale = preferences.popupLocale === "en" ? "en" : "ja";
-    theme = ["light", "dark", "system"].includes(preferences.popupTheme) ? preferences.popupTheme : "system";
+    locale = preferences['popupLocale'] === "en" ? "en" : "ja";
+    theme = isTheme(preferences['popupTheme']) ? preferences['popupTheme'] : "system";
     applyLocale();
     applyTheme();
     const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });

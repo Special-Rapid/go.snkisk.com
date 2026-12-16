@@ -53,3 +53,14 @@ test("slugのdebounce・正規化・JSON結果を維持する", async () => { co
 test("slugの空入力と不正JSONによる失敗を維持する", async () => { const f = fixture(); await settle(); f.slug.value = "x"; f.setPayload(null); await f.slug.fire("input"); await f.flushTimeouts(); assert.equal(f.slugOutput.textContent, "空き状況を確認できません"); f.slug.value = ""; await f.slug.fire("input"); assert.equal(f.slugOutput.textContent, ""); assert.equal(f.slugOutput.className, "availability"); });
 test("usageの文字列だけの更新・非表示停止・再表示開始を維持する", async () => { const f = fixture(); await settle(); assert.equal(f.usage.textContent, "3"); assert.equal(f.limit.textContent, "4"); assert.equal(f.intervals.size, 1); await f.visibility(true); assert.equal(f.intervals.size, 0); f.setPayload({usage: 7, limitUsage: false}); await f.visibility(false); await settle(); assert.equal(f.usage.textContent, "3"); assert.equal(f.limit.textContent, "4"); assert.equal(f.intervals.size, 1); });
 test("usage非OK結果は既存値を保持する", async () => { const f = fixture({responseOK: false}); await settle(); assert.equal(f.usage.textContent, ""); assert.equal(f.limit.textContent, ""); });
+
+test("空き状況の文字列falseを利用可能と表示しない", async () => {
+  const f = fixture();
+  await settle();
+  f.slug.value = "x";
+  f.setPayload({ message: "available", available: "false" });
+  await f.slug.fire("input");
+  await f.flushTimeouts();
+  assert.equal(f.slugOutput.textContent, "空き状況を確認できません");
+  assert.equal(f.slugOutput.className, "availability no");
+});

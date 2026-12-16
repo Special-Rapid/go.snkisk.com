@@ -19,7 +19,7 @@ type AdminSearchText = Extract<FormDataEntryValue, string>;
     }
     const zone = format.resolvedOptions().timeZone;
     for (const time of times.querySelectorAll<HTMLElement>("time[data-local-time]")) {
-      const date = new Date(time.dataset.localTime ?? "");
+      const date = new Date(time.dataset['localTime'] ?? "");
       if (!Number.isFinite(date.getTime())) continue;
       const suffix = offset?.formatToParts(date).find(part => part.type === "timeZoneName")?.value;
       const localZone = suffix ? zone + " / " + suffix : zone;
