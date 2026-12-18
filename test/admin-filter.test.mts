@@ -1,3 +1,4 @@
+import { requiredFixture } from "./required-fixture.mts";
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
@@ -41,15 +42,15 @@ function fixture(extra: ReadonlyArray<readonly [string, string | File]> = []) {
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 test('入力と状態をサーバに送り、遅い古い応答は破棄する',async()=>{
- const p=fixture();p.query.value='cat';p.query.trigger('input');p.run();assert.match(p.requests[0].url,/q=cat&state=all/);
- p.query.value='犬';p.query.trigger('input');assert.equal(p.requests[0].signal.aborted,true);p.state.value='paused';p.state.trigger('change');p.run();
- assert.match(decodeURIComponent(p.requests[1].url),/q=犬&state=paused/);
- p.requests[1].resolve({ok:true,redirected:false,text:async()=> 'new'});await flush();assert.deepEqual(p.results.children,['new']);assert.match(decodeURIComponent(p.url()),/q=犬&state=paused/);
- p.requests[0].resolve({ok:true,redirected:false,text:async()=> 'old'});await flush();assert.deepEqual(p.results.children,['new']);assert(!p.results.attrs.has('aria-busy'));
+ const p=fixture();p.query.value='cat';p.query.trigger('input');p.run();assert.match(requiredFixture(p.requests[0]).url,/q=cat&state=all/);
+ p.query.value='犬';p.query.trigger('input');assert.equal(requiredFixture(p.requests[0]).signal.aborted,true);p.state.value='paused';p.state.trigger('change');p.run();
+ assert.match(decodeURIComponent(requiredFixture(p.requests[1]).url),/q=犬&state=paused/);
+ requiredFixture(p.requests[1]).resolve({ok:true,redirected:false,text:async()=> 'new'});await flush();assert.deepEqual(p.results.children,['new']);assert.match(decodeURIComponent(p.url()),/q=犬&state=paused/);
+ requiredFixture(p.requests[0]).resolve({ok:true,redirected:false,text:async()=> 'old'});await flush();assert.deepEqual(p.results.children,['new']);assert(!p.results.attrs.has('aria-busy'));
 });
 test('IME変換中は送信せず、失敗時は既存結果と手動ボタンを維持',async()=>{
  const p=fixture();p.query.trigger('compositionstart');p.query.value='仮';p.query.trigger('input');assert.equal(p.requests.length,0);p.query.trigger('compositionend');p.run();assert.equal(p.requests.length,1);
- p.results.children=['original'];p.requests[0].resolve({ok:false,redirected:false});await flush();assert.deepEqual(p.results.children,['original']);assert.match(p.status.textContent,/ボタン/);assert.equal(p.url(),'');
+ p.results.children=['original'];requiredFixture(p.requests[0]).resolve({ok:false,redirected:false});await flush();assert.deepEqual(p.results.children,['original']);assert.match(p.status.textContent,/ボタン/);assert.equal(p.url(),'');
 });
 
 test('search keeps empty and repeated text in order and never serializes files', () => {

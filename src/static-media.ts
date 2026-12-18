@@ -27,7 +27,7 @@ export async function proxyVerifiedImage(asset: Readonly<VerifiedImage>): Promis
       redirect: "manual", signal: AbortSignal.timeout(10000),
       headers: { Accept: asset.mime },
     });
-    if (upstream.status !== 200 || upstream.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== asset.mime
+    if (upstream.status !== 200 || upstream.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== asset.mime
       || !upstream.body) {
       await upstream.body?.cancel();
       throw new Error("Static image status/MIME mismatch");

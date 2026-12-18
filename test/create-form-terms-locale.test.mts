@@ -1,3 +1,4 @@
+import { requiredFixture } from "./required-fixture.mts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
@@ -47,12 +48,12 @@ test("en以外ではDOM走査・RAF・observerを登録しない", () => {
 test("最初のRAFで4文言を翻訳し、前後の空白を保持する", () => {
   const view = page("en");
   const texts = [" 有効期限（任意）\n", "リンク終了時の表示（任意）", "終了メッセージ", "入力・表示はお使いの端末の現地時間です。JavaScriptを無効にしている場合はUTCとして扱います。"].map(value => new MockText(value, view.body));
-  view.start(); assert.equal(texts[0].nodeValue, " 有効期限（任意）\n"); assert.deepEqual(view.roots, []);
+  view.start(); assert.equal(requiredFixture(texts[0]).nodeValue, " 有効期限（任意）\n"); assert.deepEqual(view.roots, []);
   view.tick();
   assert.deepEqual(texts.map(node => node.nodeValue), [" Expiration (optional)\n", "End display (optional)", "End message", "Times are shown and entered in your local time. With JavaScript disabled, UTC is used."]);
-  assert.equal(view.observed[0].root, view.body);
-  assert.equal(view.observed[0].options.subtree, true); assert.equal(view.observed[0].options.childList, true);
-  assert.equal(Object.keys(view.observed[0].options).length, 2);
+  assert.equal(requiredFixture(view.observed[0]).root, view.body);
+  assert.equal(requiredFixture(view.observed[0]).options.subtree, true); assert.equal(requiredFixture(view.observed[0]).options.childList, true);
+  assert.equal(Object.keys(requiredFixture(view.observed[0]).options).length, 2);
 });
 
 test("除外tag・未知値・空値と空DOMを維持する", () => {

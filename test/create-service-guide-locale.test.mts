@@ -1,3 +1,4 @@
+import { requiredFixture } from "./required-fixture.mts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createContext, runInContext } from "node:vm";
@@ -58,7 +59,7 @@ test("イベント時点の英語で3文言を同期し、その後の日本語�
   ]);
   view.document.documentElement.lang = "en";
   view.dispatch("go:localechange");
-  assert.equal(view.elements[0].textContent, "Query settings and extension");
+  assert.equal(requiredFixture(view.elements[0]).textContent, "Query settings and extension");
 });
 
 test("en以外は日本語へ戻し、複数の同じkeyを同期する", () => {

@@ -8,7 +8,9 @@ export function randomIndex(length: number): number {
     crypto.getRandomValues(buffer);
     // Discard excess values from the power-of-two range instead of
     // folding them into indices that already had another representation.
-    const index = (buffer[0] & mask) >>> 0;
+    const value = buffer[0];
+    if (value === undefined) throw new RangeError("Missing random value");
+    const index = (value & mask) >>> 0;
     if (index < length) return index;
   }
 }

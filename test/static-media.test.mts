@@ -1,3 +1,4 @@
+import { requiredFixture } from "./required-fixture.mts";
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -31,7 +32,7 @@ for (const [name, upstream] of [
   ['wrong MIME', () => new Response(bytes, { headers: { 'content-type': 'text/html' } })],
   ['short body', () => new Response(bytes.slice(0, -1), { headers: { 'content-type': 'image/jpeg' } })],
   ['oversized body', () => new Response(new Uint8Array(bytes.length + 1), { headers: { 'content-type': 'image/jpeg' } })],
-  ['same-size hash mismatch', () => { const changed = bytes.slice(); changed[3] ^= 1; return new Response(changed, { headers: { 'content-type': 'image/jpeg' } }); }],
+  ['same-size hash mismatch', () => { const changed = bytes.slice(); changed[3] = requiredFixture(changed[3]) ^ 1; return new Response(changed, { headers: { 'content-type': 'image/jpeg' } }); }],
   ['network/offline failure', () => { throw new Error('offline'); }],
   ['body read failure', () => new Response(new ReadableStream({ start(controller) { controller.error(new Error('broken stream')); } }), { headers: { 'content-type': 'image/jpeg' } })],
 ] satisfies ReadonlyArray<readonly [string, () => Response]>) test(`${name} never publishes or publicly caches an unverified image`, async (t) => {

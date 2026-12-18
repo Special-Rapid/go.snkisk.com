@@ -1,3 +1,4 @@
+import { requiredFixture } from "./required-fixture.mts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
@@ -46,7 +47,7 @@ function page(lang: string) {
   };
 }
 
-const japanese = ["指定時刻を過ぎると、この入口は利用できなくなります。", "入口の期限切れや、親リンクの利用回数上限到達後に表示します。未入力なら親リンクのメッセージまたは既定文を表示します。", "作成日時", "入口の短縮パス（必須）", "例: 友達用・QR用"];
+const japanese = ["指定時刻を過ぎると、この入口は利用できなくなります。", "入口の期限切れや、親リンクの利用回数上限到達後に表示します。未入力なら親リンクのメッセージまたは既定文を表示します。", "作成日時", "入口の短縮パス（必須）", "例: 友達用・QR用"] as const;
 const english = ["This entry becomes unavailable after the selected time.", "Shown when this entry expires or the parent link reaches its usage limit. Leave blank to use the parent message or default text.", "Created", "Entry short path (required)", "Example: friends or QR"];
 
 test("初回en以外は開始せず、開始後は言語を再判定しない", () => {
@@ -60,7 +61,7 @@ test("RAFは全5文言と空白を保持し、placeholderは子孫だけを完�
   const padded = new MockElement("INPUT"); padded.setAttribute("placeholder", ` ${japanese[4]} `); view.body.children.push(padded);
   view.start(); view.tick(); assert.deepEqual(nodes.map(node => node.nodeValue), english.map(value => ` ${value}\n`)); assert.deepEqual(inputs.map(input => input.getAttribute("placeholder")), english);
   assert.equal(view.body.getAttribute("placeholder"), japanese[0]); assert.equal(padded.getAttribute("placeholder"), ` ${japanese[4]} `);
-  assert.equal(view.observed[0].root, view.body); assert.deepEqual(Object.keys(view.observed[0].options), ["subtree", "childList", "characterData"]); assert.equal(view.observed[0].options.subtree, true); assert.equal(view.observed[0].options.childList, true); assert.equal(view.observed[0].options.characterData, true);
+  assert.equal(requiredFixture(view.observed[0]).root, view.body); assert.deepEqual(Object.keys(requiredFixture(view.observed[0]).options), ["subtree", "childList", "characterData"]); assert.equal(requiredFixture(view.observed[0]).options.subtree, true); assert.equal(requiredFixture(view.observed[0]).options.childList, true); assert.equal(requiredFixture(view.observed[0]).options.characterData, true);
 });
 
 test("textは祖先やtagで除外するが、子孫placeholderは同じ除外を使わない", () => {

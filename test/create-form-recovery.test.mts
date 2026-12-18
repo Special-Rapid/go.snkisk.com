@@ -9,7 +9,7 @@ class ElementMock {
 class InputMock extends ElementMock{name="";id="";type="text";value="";checked=false;}
 class SelectMock extends ElementMock{name="";value="";}
 class TextareaMock extends ElementMock{name="";value="";}
-class FormMock extends ElementMock{events:{type:string,bubbles:boolean}[]=[];dispatchEvent(event:Event){this.events.push({type:event.type,bubbles:event.bubbles});return super.dispatchEvent(event);}}
+class FormMock extends ElementMock{events:{type:string,bubbles:boolean}[]=[];override dispatchEvent(event:Event){this.events.push({type:event.type,bubbles:event.bubbles});return super.dispatchEvent(event);}}
 class DetailsMock extends ElementMock{open=false;}
 function page(search="",draft:string|null=null){
  const studio=new ElementMock(),form=new FormMock(),controls:(InputMock|SelectMock|TextareaMock)[]=[],toggles:InputMock[]=[],ids=new Map<string,ElementMock>(),frames:(()=>void)[]=[],storage=new Map<string,string>(),calls:string[]=[];if(draft!==null)storage.set("go_create_form_draft_v1",draft);studio.one.set("form.create-form",form);form.lists.set("input,select,textarea",controls);form.lists.set("[data-condition-toggle]",toggles);

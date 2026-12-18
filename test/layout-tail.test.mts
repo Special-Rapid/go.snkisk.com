@@ -29,7 +29,7 @@ function fixture(options: {lang?: string; clipboardFail?: boolean; payload?: unk
   copy.queries.set("[data-copy-label]", label); copy.queries.set("[data-copy-icon]", icon);
   parent.queries.set("[data-copy-feedback]", feedback); copy.parentElement = parent;
   const eye = new Button(), passphrase = new Input(), slug = new Input(), slugOutput = new Element(), usage = new Element(), limit = new Element();
-  eye.setAttribute("aria-controls", "passphrase"); slug.dataset.slugCheck = "#slug-output"; usage.dataset.usageUrl = "/usage";
+  eye.setAttribute("aria-controls", "passphrase"); slug.dataset['slugCheck'] = "#slug-output"; usage.dataset['usageUrl'] = "/usage";
   const lists = new Map<string, Element[]>([["[data-copy]", [copy]], ["[data-passphrase-toggle]", [eye]], ["[data-slug-check]", [slug]], ["[data-open-limit]", [limit]]]);
   const singles = new Map<string, Element>([["#slug-output", slugOutput], ["#usage_count", usage]]);
   const timeouts = new Map<number, () => unknown>(), intervals = new Map<number, () => unknown>(), events = new Map<string, () => unknown>();

@@ -1,3 +1,4 @@
+import { requiredFixture } from "./required-fixture.mts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createContext, runInContext } from "node:vm";
@@ -19,7 +20,7 @@ function page(lang: string, count = 1, foreign = false) {
   };
   runInContext(createPreviewLabelScript, createContext({ document, HTMLElement: Fieldset }));
   return { document, labels, selectors, events,
-    ready() { assert.equal(events.length, 1); assert.equal(events[0].name, "DOMContentLoaded"); events[0].listener(); },
+    ready() { assert.equal(events.length, 1); assert.equal(requiredFixture(events[0]).name, "DOMContentLoaded"); requiredFixture(events[0]).listener(); },
   };
 }
 

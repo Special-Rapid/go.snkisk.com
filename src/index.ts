@@ -150,7 +150,7 @@ export default {
       const entryRoute = /^\/manage\/([^/]+)\/entries\/(create|\d+|\d+\/delete)$/.exec(path);
       if (entryRoute && request.method === "POST") {
         const parentSlug = safeDecode(entryRoute[1]);
-        const action = entryRoute[2];
+        const action = entryRoute[2] ?? "";
         if (action === "create") return handleAudienceCreate(request, env, parentSlug);
         if (action.endsWith("/delete")) return handleAudienceDelete(request, env, parentSlug, Number(action.slice(0, -7)));
         return handleAudienceUpdate(request, env, parentSlug, Number(action));
@@ -182,7 +182,7 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-function randomWord<T>(words: readonly T[]): T { return words[randomIndex(words.length)]; }
+function randomWord<T>(words: readonly T[]): T { if (!words.length) throw new RangeError("Empty word list"); const word = words[randomIndex(words.length)]; if (word === undefined) throw new RangeError("Missing word"); return word; }
 function generateSlug(): string {
   return Array.from({ length: SLUG_LENGTH }, () => BASE62[randomIndex(BASE62.length)]).join("");
 }
@@ -213,7 +213,7 @@ function buildManageUrl(request: Request, slug: string, manageKey: string): stri
 function normalizeHostname(hostname: string): string { return hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.+$/, ""); }
 function isBlockedIpv4(hostname: string): boolean {
   const match = hostname.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/); if (!match) return false;
-  const [a, b, c, d] = match.slice(1).map(Number); if ([a, b, c, d].some((item) => !Number.isInteger(item) || item < 0 || item > 255)) return true;
+  const [a = NaN, b = NaN, c = NaN, d = NaN] = match.slice(1).map(Number); if ([a, b, c, d].some((item) => !Number.isInteger(item) || item < 0 || item > 255)) return true;
   return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
 }
 function isPrivateOrLocalHostname(hostname: string): boolean {
@@ -269,7 +269,7 @@ async function readHtmlBody(response: Response): Promise<string | null> {
 }
 function htmlAttribute(tag: string, name: string): string | null {
   const match = new RegExp(`\\b${name}\\s*=\\s*(["'])([\\s\\S]*?)\\1`, "i").exec(tag);
-  return match ? match[2].trim() : null;
+  return match?.[2]?.trim() ?? null;
 }
 function collapseText(value: string): string { return value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(); }
 function firstMetaContent(html: string, names: string[]): string | null {
@@ -700,7 +700,7 @@ async function createConfiguredLink(env: Env, values: CreateValues, initialAudie
   }
   throw new SlugUnavailableError();
 }
-interface CreateValues { slug?: string; slugStyle: SlugStyle; targetUrl: string; maxOpenCount: number | null; limitReachedTargetUrl: string | null; scheduledTargetUrl: string | null; switchAt: string | null; unlockAt: string | null; expiresAt: string | null; endedMessage: string | null; receiptRequired: boolean; passphrase: PassphraseRecord | null; shareCardEnabled: boolean; shareCardTitle: string | null; shareCardDescription: string | null; previewMode?: PreviewMode; ogTitle?: string | null; ogDescription?: string | null; ogImageUrl?: string | null; }
+interface CreateValues { slug?: string | undefined; slugStyle: SlugStyle; targetUrl: string; maxOpenCount: number | null; limitReachedTargetUrl: string | null; scheduledTargetUrl: string | null; switchAt: string | null; unlockAt: string | null; expiresAt: string | null; endedMessage: string | null; receiptRequired: boolean; passphrase: PassphraseRecord | null; shareCardEnabled: boolean; shareCardTitle: string | null; shareCardDescription: string | null; previewMode?: PreviewMode; ogTitle?: string | null; ogDescription?: string | null; ogImageUrl?: string | null | undefined; }
 function linkInsertStatement(env: Env, slug: string, manageKey: string, values: CreateValues): D1PreparedStatement { return env.DB.prepare(`INSERT INTO links (slug,target_url,manage_key,one_time,max_open_count,open_count,limit_reached_target_url,scheduled_target_url,switch_at,unlock_at,expires_at,ended_message,receipt_required,passphrase_salt,passphrase_hash,passphrase_iterations,share_card_enabled,share_card_title,share_card_description,preview_mode,og_title,og_description,og_image_url) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(slug, values.targetUrl, manageKey, values.maxOpenCount === 1 ? 1 : 0, values.maxOpenCount, 0, values.limitReachedTargetUrl, values.scheduledTargetUrl, values.switchAt, values.unlockAt, values.expiresAt, values.endedMessage, values.receiptRequired ? 1 : 0, values.passphrase?.salt ?? null, values.passphrase?.hash ?? null, values.passphrase?.iterations ?? null, values.shareCardEnabled ? 1 : 0, values.shareCardTitle, values.shareCardDescription, values.previewMode ?? "none", values.ogTitle ?? null, values.ogDescription ?? null, values.ogImageUrl ?? null); }
 async function isIssuedSlug(env: Env, slug: string): Promise<boolean> { return Boolean(await env.DB.prepare("SELECT 1 FROM issued_slugs WHERE slug=? LIMIT 1").bind(slug).first()); }
 async function getLinkBySlug(env: Env, slug: string): Promise<Link | null> { return env.DB.prepare(`SELECT id,slug,target_url,manage_key,one_time,used_at,max_open_count,open_count,limit_reached_target_url,scheduled_target_url,switch_at,unlock_at,expires_at,ended_message,receipt_required,receipt_confirmed_at,passphrase_salt,passphrase_hash,passphrase_iterations,share_card_enabled,share_card_title,share_card_description,preview_mode,og_title,og_description,og_image_url,state_version,created_at,updated_at,deleted_at,admin_paused_at FROM links WHERE slug=? AND deleted_at IS NULL AND admin_paused_at IS NULL LIMIT 1`).bind(slug).first<Link>(); }
@@ -708,11 +708,77 @@ async function getManageLink(env: Env, slug: string, key: string): Promise<Link 
 const audienceColumns = "id,parent_link_id,slug,label,expires_at,ended_message,share_card_enabled,share_card_title,share_card_description,preview_mode,og_title,og_description,og_image_url,state_version,created_at,updated_at,deleted_at";
 async function getAudienceEntries(env: Env, parentLinkId: number): Promise<AudienceEntry[]> { const result = await env.DB.prepare(`SELECT ${audienceColumns} FROM audience_entries WHERE parent_link_id=? AND deleted_at IS NULL ORDER BY created_at ASC,id ASC`).bind(parentLinkId).all<AudienceEntry>(); return result.results; }
 async function getAudienceEntry(env: Env, parentLinkId: number, id: number): Promise<AudienceEntry | null> { return env.DB.prepare(`SELECT ${audienceColumns} FROM audience_entries WHERE id=? AND parent_link_id=? AND deleted_at IS NULL LIMIT 1`).bind(id, parentLinkId).first<AudienceEntry>(); }
+function audienceText(value: unknown): string {
+  if (typeof value !== "string") throw new TypeError("Expected audience text");
+  return value;
+}
+function audienceInteger(value: unknown): number {
+  if (typeof value !== "number" || !Number.isInteger(value)) throw new TypeError("Expected audience integer");
+  return value;
+}
+function nullable<T>(parse: (value: unknown) => T, value: unknown): T | null {
+  return value === null ? null : parse(value);
+}
+function audienceMode(value: unknown): PreviewMode {
+  if (value === "none" || value === "target_og" || value === "custom" || value === "target_url") return value;
+  throw new TypeError("Unexpected audience preview mode");
+}
+
 async function getAudiencePublicTarget(env: Env, slug: string): Promise<PublicTarget | null> {
   const row = await env.DB.prepare(`SELECT l.id AS parent_id,l.slug AS parent_slug,l.target_url,l.manage_key,l.one_time,l.used_at,l.max_open_count,l.open_count,l.limit_reached_target_url,l.scheduled_target_url,l.switch_at,l.unlock_at,l.expires_at AS parent_expires_at,l.ended_message AS parent_ended_message,l.receipt_required,l.receipt_confirmed_at,l.passphrase_salt,l.passphrase_hash,l.passphrase_iterations,l.share_card_enabled AS parent_share_card_enabled,l.share_card_title AS parent_share_card_title,l.share_card_description AS parent_share_card_description,l.preview_mode AS parent_preview_mode,l.og_title AS parent_og_title,l.og_description AS parent_og_description,l.og_image_url AS parent_og_image_url,l.state_version AS parent_state_version,l.created_at AS parent_created_at,l.updated_at AS parent_updated_at,l.deleted_at AS parent_deleted_at,l.admin_paused_at AS parent_admin_paused_at,e.id AS entry_id,e.slug AS entry_slug,e.label,e.expires_at,e.ended_message,e.share_card_enabled AS entry_share_card_enabled,e.share_card_title AS entry_share_card_title,e.share_card_description AS entry_share_card_description,e.preview_mode AS entry_preview_mode,e.og_title AS entry_og_title,e.og_description AS entry_og_description,e.og_image_url AS entry_og_image_url,e.state_version AS entry_state_version,e.created_at AS entry_created_at,e.updated_at AS entry_updated_at,e.deleted_at AS entry_deleted_at FROM audience_entries e JOIN links l ON l.id=e.parent_link_id WHERE e.slug=? AND e.deleted_at IS NULL AND l.deleted_at IS NULL AND l.admin_paused_at IS NULL LIMIT 1`).bind(slug).first<Record<string, unknown>>();
   if (!row) return null;
-  const link: Link = { id: Number(row.parent_id), slug: String(row.parent_slug), target_url: String(row.target_url), manage_key: String(row.manage_key), one_time: Number(row.one_time), used_at: row.used_at as string | null, max_open_count: row.max_open_count as number | null, open_count: Number(row.open_count), limit_reached_target_url: row.limit_reached_target_url as string | null, scheduled_target_url: row.scheduled_target_url as string | null, switch_at: row.switch_at as string | null, unlock_at: row.unlock_at as string | null, expires_at: row.parent_expires_at as string | null, ended_message: row.parent_ended_message as string | null, receipt_required: Number(row.receipt_required), receipt_confirmed_at: row.receipt_confirmed_at as string | null, passphrase_salt: row.passphrase_salt as string | null, passphrase_hash: row.passphrase_hash as string | null, passphrase_iterations: row.passphrase_iterations as number | null, share_card_enabled: Number(row.parent_share_card_enabled), share_card_title: row.parent_share_card_title as string | null, share_card_description: row.parent_share_card_description as string | null, preview_mode: row.parent_preview_mode as PreviewMode, og_title: row.parent_og_title as string | null, og_description: row.parent_og_description as string | null, og_image_url: row.parent_og_image_url as string | null, state_version: Number(row.parent_state_version), created_at: String(row.parent_created_at), updated_at: row.parent_updated_at as string | null, deleted_at: row.parent_deleted_at as string | null, admin_paused_at: row.parent_admin_paused_at as string | null };
-  const entry: AudienceEntry = { id: Number(row.entry_id), parent_link_id: link.id, slug: String(row.entry_slug), label: String(row.label), expires_at: row.expires_at as string | null, ended_message: row.ended_message as string | null, share_card_enabled: Number(row.entry_share_card_enabled), share_card_title: row.entry_share_card_title as string | null, share_card_description: row.entry_share_card_description as string | null, preview_mode: row.entry_preview_mode as PreviewMode, og_title: row.entry_og_title as string | null, og_description: row.entry_og_description as string | null, og_image_url: row.entry_og_image_url as string | null, state_version: Number(row.entry_state_version), created_at: String(row.entry_created_at), updated_at: row.entry_updated_at as string | null, deleted_at: row.entry_deleted_at as string | null };
+  const link: Link = {
+    id: audienceInteger(row['parent_id']),
+    slug: audienceText(row['parent_slug']),
+    target_url: audienceText(row['target_url']),
+    manage_key: audienceText(row['manage_key']),
+    one_time: audienceInteger(row['one_time']),
+    used_at: nullable(audienceText, row['used_at']),
+    max_open_count: nullable(audienceInteger, row['max_open_count']),
+    open_count: audienceInteger(row['open_count']),
+    limit_reached_target_url: nullable(audienceText, row['limit_reached_target_url']),
+    scheduled_target_url: nullable(audienceText, row['scheduled_target_url']),
+    switch_at: nullable(audienceText, row['switch_at']),
+    unlock_at: nullable(audienceText, row['unlock_at']),
+    expires_at: nullable(audienceText, row['parent_expires_at']),
+    ended_message: nullable(audienceText, row['parent_ended_message']),
+    receipt_required: audienceInteger(row['receipt_required']),
+    receipt_confirmed_at: nullable(audienceText, row['receipt_confirmed_at']),
+    passphrase_salt: nullable(audienceText, row['passphrase_salt']),
+    passphrase_hash: nullable(audienceText, row['passphrase_hash']),
+    passphrase_iterations: nullable(audienceInteger, row['passphrase_iterations']),
+    share_card_enabled: audienceInteger(row['parent_share_card_enabled']),
+    share_card_title: nullable(audienceText, row['parent_share_card_title']),
+    share_card_description: nullable(audienceText, row['parent_share_card_description']),
+    preview_mode: audienceMode(row['parent_preview_mode']),
+    og_title: nullable(audienceText, row['parent_og_title']),
+    og_description: nullable(audienceText, row['parent_og_description']),
+    og_image_url: nullable(audienceText, row['parent_og_image_url']),
+    state_version: audienceInteger(row['parent_state_version']),
+    created_at: audienceText(row['parent_created_at']),
+    updated_at: nullable(audienceText, row['parent_updated_at']),
+    deleted_at: nullable(audienceText, row['parent_deleted_at']),
+    admin_paused_at: nullable(audienceText, row['parent_admin_paused_at'])
+  };
+  const entry: AudienceEntry = {
+    id: audienceInteger(row['entry_id']),
+    parent_link_id: link.id,
+    slug: audienceText(row['entry_slug']),
+    label: audienceText(row['label']),
+    expires_at: nullable(audienceText, row['expires_at']),
+    ended_message: nullable(audienceText, row['ended_message']),
+    share_card_enabled: audienceInteger(row['entry_share_card_enabled']),
+    share_card_title: nullable(audienceText, row['entry_share_card_title']),
+    share_card_description: nullable(audienceText, row['entry_share_card_description']),
+    preview_mode: audienceMode(row['entry_preview_mode']),
+    og_title: nullable(audienceText, row['entry_og_title']),
+    og_description: nullable(audienceText, row['entry_og_description']),
+    og_image_url: nullable(audienceText, row['entry_og_image_url']),
+    state_version: audienceInteger(row['entry_state_version']),
+    created_at: audienceText(row['entry_created_at']),
+    updated_at: nullable(audienceText, row['entry_updated_at']),
+    deleted_at: nullable(audienceText, row['entry_deleted_at'])
+  };
   return { link, entry, slug };
 }
 
@@ -746,7 +812,7 @@ async function requireAdmin(request: Request, env: Env): Promise<AdminIdentity |
   try {
     const { payload } = await jwtVerify(token, jwks, { issuer, audience: audiences, algorithms: ["RS256"] });
     if (typeof payload.sub !== "string" || !payload.sub) throw new Error("Access token is missing subject");
-    return { subject: payload.sub, email: typeof payload.email === "string" ? payload.email : null };
+    return { subject: payload.sub, email: typeof payload['email'] === "string" ? payload['email'] : null };
   } catch {
     return renderErrorPage(403, "Forbidden", "管理者認証を確認できません。");
   }
@@ -1055,7 +1121,7 @@ async function parseLinkValues(form: FormData, request: Request, allowBlankSlug:
   return { values: { ...parsed.values, previewMode, ogTitle: null, ogDescription: null, ogImageUrl: null } };
 }
 function utcDisplayValue(value: string | null): string | null { if (!value) return null; const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value) ? `${value.replace(" ", "T")}Z` : value; const timestamp = Date.parse(normalized); return Number.isNaN(timestamp) ? null : new Date(timestamp).toISOString(); }
-function parseUtcDatetime(value: string): string | null { if (!value) return null; if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) { const timestamp = Date.parse(value); return Number.isNaN(timestamp) || new Date(timestamp).toISOString() !== value ? null : value; } const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value); if (!match) return null; const [year, month, day, hour, minute] = match.slice(1).map(Number); const date = new Date(Date.UTC(year, month - 1, day, hour, minute)); if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day || date.getUTCHours() !== hour || date.getUTCMinutes() !== minute) return null; return date.toISOString(); }
+function parseUtcDatetime(value: string): string | null { if (!value) return null; if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) { const timestamp = Date.parse(value); return Number.isNaN(timestamp) || new Date(timestamp).toISOString() !== value ? null : value; } const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value); if (!match) return null; const [year = NaN, month = NaN, day = NaN, hour = NaN, minute = NaN] = match.slice(1).map(Number); const date = new Date(Date.UTC(year, month - 1, day, hour, minute)); if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day || date.getUTCHours() !== hour || date.getUTCMinutes() !== minute) return null; return date.toISOString(); }
 function qrSvg(value: string): string { const qr = qrcode(0, "M"); qr.addData(value, "Byte"); qr.make(); return qr.createSvgTag({ cellSize: 5, margin: 4, scalable: true }).replace(/<svg([^>]*)>/, "<svg$1><rect width=\"100%\" height=\"100%\" fill=\"#fff\"/>"); }
 function qrImage(value: string): string { return `<img src="data:image/svg+xml,${encodeURIComponent(qrSvg(value))}" alt="短縮URLのQRコード">`; }
 function unlockCookieName(slug: string): string { return `go_unlock_${slug}`; }
@@ -1067,10 +1133,10 @@ function parseCookies(header: string | null): Map<string, string> { const result
 function base64UrlEncode(bytes: Uint8Array): string { let binary = ""; for (const byte of bytes) binary += String.fromCharCode(byte); return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", ""); }
 function base64UrlDecode(value: string): Uint8Array { const padded = value.replaceAll("-", "+").replaceAll("_", "/") + "=".repeat((4 - value.length % 4) % 4); return Uint8Array.from(atob(padded), (char) => char.charCodeAt(0)); }
 function isUniqueConstraintError(error: unknown): boolean { return error instanceof Error && error.message.toLowerCase().includes("unique"); }
-async function timingSafeStringEqual(a: string, b: string): Promise<boolean> { const encoder = new TextEncoder(); const [left, right] = await Promise.all([crypto.subtle.digest("SHA-256", encoder.encode(a)), crypto.subtle.digest("SHA-256", encoder.encode(b))]); const l = new Uint8Array(left), r = new Uint8Array(right); let diff = 0; for (let index = 0; index < l.length; index += 1) diff |= l[index] ^ r[index]; return diff === 0 && a.length === b.length; }
+async function timingSafeStringEqual(a: string, b: string): Promise<boolean> { const encoder = new TextEncoder(); const [left, right] = await Promise.all([crypto.subtle.digest("SHA-256", encoder.encode(a)), crypto.subtle.digest("SHA-256", encoder.encode(b))]); const l = new Uint8Array(left), r = new Uint8Array(right); let diff = 0; for (const [index, byte] of l.entries()) diff |= byte ^ (r[index] ?? 256); return diff === 0 && a.length === b.length; }
 function getFormText(form: FormData, name: string): string { const value = form.get(name); return typeof value === "string" ? value : ""; }
 function getNullableFormText(form: FormData, name: string): string | null { const value = form.get(name); return typeof value === "string" ? value : null; }
-function safeDecode(value: string): string { try { return decodeURIComponent(value); } catch { return ""; } }
+function safeDecode(value: string | undefined): string { if (value === undefined) return ""; try { return decodeURIComponent(value); } catch { return ""; } }
 function htmlHeaders(allowTurnstile: boolean, managed = false): Headers { const scriptSrc = allowTurnstile ? "'self' 'unsafe-inline' https://challenges.cloudflare.com" : "'self' 'unsafe-inline'"; const status = managed ? " https://status.snkisk.com/widget/v1.json https://status.snkisk.com/widget/events" : "";
   const extra = allowTurnstile ? ` connect-src 'self' https://challenges.cloudflare.com${status}; frame-src https://challenges.cloudflare.com;` : managed ? ` connect-src 'self'${status};` : "";
   return new Headers({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY", "Permissions-Policy": "geolocation=(), microphone=(), camera=()", "Content-Security-Policy": `default-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'${managed ? " https://go.snkisk.com/assets/status/widget-1.0.0.css" : ""}; script-src ${scriptSrc}; form-action 'self'; base-uri 'none'; frame-ancestors 'none';${extra}` }); }
