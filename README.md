@@ -38,7 +38,7 @@ Start the local development server with `npm run dev`. Actual creation and manag
 
 Opening a link checks expiry, publication start/passphrase, usage count, and scheduled destination switching, in that order. Unset conditions are skipped; normal operation redirects to the registered destination URL.
 
-Access history, IP addresses, and User-Agent values are not stored. Only links with usage limits retain aggregate usage counts to enforce those limits.
+Access history, IP addresses, and User-Agent values are not stored. We count successful redirects for new links with or without an opening limit. Administrators can view daily totals by domain for the last 30 days. Existing links have no individual total. The domain totals include existing links and exclude the dedicated status check. Days follow Japan time. A redirect to the fallback destination counts toward the total without consuming another opening. Changing the opening limit does not reset the redirect total.
 
 ## Publication
 
