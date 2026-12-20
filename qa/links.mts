@@ -126,12 +126,16 @@ export async function checkLinks({ db, request, create }: Fixture) {
     const open = end > 0 && start <= 0;
     const allowed = open ? Math.min(limit, parallel) : 0;
     const responses = await Promise.all(
-      Array.from({ length: parallel }, () => request("/" + slug)),
+      Array.from({ length: parallel }, async () => {
+        const response = await request("/" + slug);
+        // Consume each stream as it arrives, even while other requests are pending.
+        return { response, body: await response.text() };
+      }),
     );
     // Arrival order is unspecified. Validate each result and the total separately.
     const label = slug + " " + JSON.stringify({ start, switchAt, end, limit, parallel });
     let redirects = 0;
-    for (const response of responses) {
+    for (const { response, body } of responses) {
       const location = response.headers.get("location");
       if (response.status === 302) {
         redirects++;
@@ -141,7 +145,7 @@ export async function checkLinks({ db, request, create }: Fixture) {
         assert.equal(location, null, label);
         assert.equal(response.status, start > 0 ? 423 : 200, label);
         if (response.status === 200)
-          assert.equal(endText(await response.text()), "Window ended", label);
+          assert.equal(endText(body), "Window ended", label);
       }
     }
     assert.equal(redirects, allowed, label);

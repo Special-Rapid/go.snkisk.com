@@ -45,8 +45,8 @@ function page(lang: string) {
 
 
 
-const japanese = ["共有の条件やタイミングも設定できる短縮URLです。", "最初の相手別の入口を追加（任意）", "アクセス履歴・IPアドレス・User-Agentは保存しません。利用回数制限を設定した場合のみ、累計利用回数を保持します。"] as const;
-const english = ["A short link with optional sharing conditions and timing.", "Add the first audience entry (optional)", "Access history, IP addresses, and User-Agent strings are not stored. An aggregate usage count is kept only when a usage limit is set."];
+const japanese = ["共有の条件やタイミングも設定できる短縮URLです。", "最初の相手別の入口を追加（任意）", "アクセス履歴・IPアドレス・User-Agentは保存しません。回数制限の有無にかかわらず、新しいリンクの転送成功回数を記録します。管理者はドメイン別の転送回数を直近30日分確認できます。"] as const;
+const english = ["A short link with optional sharing conditions and timing.", "Add the first audience entry (optional)", "Access history, IP addresses, and User-Agent strings are not stored. We count successful redirects for new links with or without an opening limit. Administrators can view daily totals by domain for the last 30 days."];
 
 test("初回en以外では開始せず、後続enでもRAF・監視を追加しない", () => {
   for (const lang of ["ja", "en-US", "", "fr"]) { const view = page(lang); view.start(); view.document.documentElement.lang = "en"; assert.deepEqual(view.frames, []); assert.deepEqual(view.observed, []); }
