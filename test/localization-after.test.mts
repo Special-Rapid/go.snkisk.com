@@ -44,7 +44,7 @@ function page(callbacks = true, host = "sinkaisoku.com") {
 
 test("補助辞書登録はRAFより先で、文言と空白とhost suffixを保持する", () => {
   for (const host of ["sinkaisoku.com", "go.snkisk.com"]) {
-    const p = page(true, host), text = new TextMock(" 更新すると利用回数はリセットされます。\n", p.body); p.start(); assert.deepEqual(p.traces.slice(0, 2), ["register", "raf"]); assert.equal(p.frames.length, 1); assert.equal(text.nodeValue, " 更新すると利用回数はリセットされます。\n"); p.tick(); assert.equal(text.nodeValue, " Saving resets the usage count.\n"); assert.equal(p.document.title, "Title - " + host); assert.equal(Object.keys(p.dictionary).length, 19);
+    const p = page(true, host), text = new TextMock(" 更新すると利用回数はリセットされます。\n", p.body); p.start(); assert.deepEqual(p.traces.slice(0, 2), ["register", "raf"]); assert.equal(p.frames.length, 1); assert.equal(text.nodeValue, " 更新すると利用回数はリセットされます。\n"); p.tick(); assert.equal(text.nodeValue, " Saving resets the usage count.\n"); assert.equal(p.document.title, "Title - " + host); assert.equal(Object.keys(p.dictionary).length, 27);
   }
 });
 test("callback未定義と空文字の翻訳結果は既存fallbackを維持する", () => {
