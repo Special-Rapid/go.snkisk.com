@@ -102,6 +102,7 @@ export async function checkLinks({ db, request, create }: Fixture) {
     switchAt: number,
     end: number,
     limit: number,
+    parallel = 1,
   ) {
     const slug = "window-" + ++cases;
     await db
@@ -122,19 +123,32 @@ export async function checkLinks({ db, request, create }: Fixture) {
         "Window ended",
       )
       .run();
-    const response = await request("/" + slug);
     const open = end > 0 && start <= 0;
-    const status = end <= 0 ? 200 : start > 0 ? 423 : 302;
-    assert.equal(response.status, status, slug);
-    assert.equal(
-      response.headers.get("location"),
-      open ? (switchAt <= 0 ? alternate : target) : null,
+    const allowed = open ? Math.min(limit, parallel) : 0;
+    const responses = await Promise.all(
+      Array.from({ length: parallel }, () => request("/" + slug)),
     );
-    if (end <= 0) assert.equal(endText(await response.text()), "Window ended");
+    // Arrival order is unspecified. Validate each result and the total separately.
+    const label = slug + " " + JSON.stringify({ start, switchAt, end, limit, parallel });
+    let redirects = 0;
+    for (const response of responses) {
+      const location = response.headers.get("location");
+      if (response.status === 302) {
+        redirects++;
+        assert.equal(location, switchAt <= 0 ? alternate : target, label);
+        assert.equal(response.headers.get("cache-control"), "no-store", label);
+      } else {
+        assert.equal(location, null, label);
+        assert.equal(response.status, start > 0 ? 423 : 200, label);
+        if (response.status === 200)
+          assert.equal(endText(await response.text()), "Window ended", label);
+      }
+    }
+    assert.equal(redirects, allowed, label);
     assert.deepEqual(await stats(slug), {
-      used: Number(open),
-      ended: Number(open && limit === 1),
-    });
+      used: allowed,
+      ended: Number(allowed === limit),
+    }, label);
   }
   for (const offset of [-1, 0, 1]) {
     await windowCheck(offset, 1000, 2000, 1);
@@ -151,6 +165,16 @@ export async function checkLinks({ db, request, create }: Fixture) {
     const switchAt = start + 1 + pick(2000);
     await windowCheck(start, switchAt, switchAt + 1 + pick(2000), 1 + pick(4));
   }
+  const singleCases = cases;
+  for (const offset of [-1, 0, 1]) {
+    for (const limit of [1, 2, 7, 12, 13]) {
+      await windowCheck(offset, 1000, 2000, limit, 12);
+      await windowCheck(-1000, offset, 1000, limit, 12);
+      await windowCheck(-2000, -1000, offset, limit, 12);
+    }
+  }
+  assert.equal(singleCases, 105);
+  assert.equal(cases - singleCases, 45);
   console.log("Passphrase, start, switch and expiry passed", cases);
   const more = await create("alternate", {
     max_open_count: "1",
