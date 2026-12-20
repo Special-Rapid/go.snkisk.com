@@ -1,3 +1,4 @@
+import { fixture } from "../qa/runtime.mts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -5,8 +6,10 @@ import files from "../src/status/distribution.json" with { type: "json" };
 import worker from "../src/index.ts";
 
 for (const host of ["go.snkisk.com", "sinkaisoku.com"]) {
-  test(host + ": status link is fixed and confined to the public form", async () => {
-    const env = { get DB(): D1Database { throw new Error("No database expected"); } };
+  test(host + ": status link is fixed and confined to the public form", async t => {
+    const runtime = host === "sinkaisoku.com" ? await fixture() : null;
+    t.after(async () => runtime?.close());
+    const env = { get DB() { if (!runtime) throw new Error("No database expected"); return runtime.db; } };
     const home = await worker.fetch(new Request(`https://${host}/?url=https://example.org/private`), env);
     const text = await home.text();
     assert.equal(home.status, 200);

@@ -97,7 +97,7 @@ async function copyShortUrl() {
 function qrFilename(format: string) {
   let slug = "short-url";
   try { slug = new URL(shortUrl.value).pathname.split("/").filter(Boolean).at(-1) || slug; } catch { /* Keep the safe fallback. */ }
-  return `sinkaisoku-${slug.replace(/[^a-zA-Z0-9_-]/g, "-")}-qr.${format}`;
+  return `go-snkisk-${slug.replace(/[^a-zA-Z0-9_-]/g, "-")}-qr.${format}`;
 }
 function downloadBlob(blob: Blob, filename: string) {
   const anchor = document.createElement("a");
