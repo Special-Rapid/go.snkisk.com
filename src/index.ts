@@ -1,3 +1,4 @@
+import { shortestSlug } from "./shortest-slug.ts";
 import { statusAsset } from "./status/assets.ts";
 import { correlate, type Receiver, type DirectTrace } from "./observation.ts";
 import { listingResponse } from "./listing.ts";
@@ -43,8 +44,6 @@ const PUBLIC_SERVICE_HOSTS = new Set([PRIMARY_SERVICE_HOST, LEGACY_SERVICE_HOST]
 const DOCS_HOSTS = new Set(["docs.sinkaisoku.com", "docs.go.snkisk.com"]);
 const SERVICE_HOST = PRIMARY_SERVICE_HOST;
 const EXTENSION_ORIGIN = "chrome-extension://jgbmdlhafngmkkbdfkankelhdjjcdgfk";
-const BASE62 = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-const SLUG_LENGTH = 7;
 const JAPANESE_SLUG_WORDS = [
   { romaji: "ao", hiragana: "あお", katakana: "アオ", kanji: "青" }, { romaji: "aka", hiragana: "あか", katakana: "アカ", kanji: "赤" }, { romaji: "asa", hiragana: "あさ", katakana: "アサ", kanji: "朝" }, { romaji: "hana", hiragana: "はな", katakana: "ハナ", kanji: "花" },
   { romaji: "haru", hiragana: "はる", katakana: "ハル", kanji: "春" }, { romaji: "hikari", hiragana: "ひかり", katakana: "ヒカリ", kanji: "光" }, { romaji: "hoshi", hiragana: "ほし", katakana: "ホシ", kanji: "星" }, { romaji: "kaze", hiragana: "かぜ", katakana: "カゼ", kanji: "風" },
@@ -183,9 +182,6 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 function randomWord<T>(words: readonly T[]): T { if (!words.length) throw new RangeError("Empty word list"); const word = words[randomIndex(words.length)]; if (word === undefined) throw new RangeError("Missing word"); return word; }
-function generateSlug(): string {
-  return Array.from({ length: SLUG_LENGTH }, () => BASE62[randomIndex(BASE62.length)]).join("");
-}
 type SpokenSlugSet = Record<"romaji" | "hiragana" | "katakana" | "kanji", string>;
 function generateSpokenSlugSet(): SpokenSlugSet {
   const first = randomWord(JAPANESE_SLUG_WORDS); let second = randomWord(JAPANESE_SLUG_WORDS);
@@ -674,7 +670,8 @@ async function createLink(env: Env, values: CreateValues, initialAudiences: Audi
     try { return await insert(values.slug); } catch (error) { if (isUniqueConstraintError(error)) throw new SlugUnavailableError(); throw error; }
   }
   for (let attempt = 0; attempt < MAX_SLUG_ATTEMPTS; attempt += 1) {
-    const slug = generateSlug();
+    const slug = await shortestSlug(env.DB, RESERVED_SLUGS, initialAudiences.map(audience => audience.slug));
+    if (slug === null) continue;
     try { return await insert(slug); } catch (error) {
       if (!isUniqueConstraintError(error)) throw error;
       if (initialAudiences.length && await Promise.all(initialAudiences.map((audience) => isIssuedSlug(env, audience.slug))).then((issued) => issued.some(Boolean))) throw new SlugUnavailableError();
