@@ -943,7 +943,20 @@ async function handleCreate(request: Request, env: Env): Promise<Response> {
 async function handlePublicGet(request: Request, env: Env, slug: string, ctx?: Pick<ExecutionContext, "waitUntil">): Promise<Response> {
   const trace: DirectTrace | undefined = ctx && env.OBSERVATIONS && slug === "snkisk-status-check"
     ? { v:1, start:Date.now(), steps:[] } : undefined;
-  const target = await requirePublicTarget(env, slug, trace); if (target instanceof Response) return target;
+  // Only the initial lookup is safe to retry. A later counter write may have committed.
+  let target: PublicTarget | Response;
+  try {
+    target = await requirePublicTarget(env, slug, trace);
+  } catch {
+    console.error("Public link lookup failed");
+    return renderLayout("Server Error", `<section class="card">
+      <h1>500</h1>
+      <p class="lead">エラーが発生しました。しばらくしてからもう一度試してください。</p>
+      <p><a class="button" href="" tabindex="0">もう一度試す</a></p>
+      <p><a class="button secondary" href="/">トップに戻る</a></p>
+    </section>`, 500);
+  }
+  if (target instanceof Response) return target;
   const { link, entry } = target; const previewMode = isScheduledTargetConfigured(link.scheduled_target_url, link.switch_at) ? "none" : (entry?.preview_mode ?? link.preview_mode);
   if (isPreviewRequest(request)) { if (isOpenLimitReached(link)) return renderTerminalUnavailable(terminalMessageFor(target)); if (previewMode === "none" || isLocked(link) || Boolean(link.passphrase_hash)) return renderPreviewUnavailable(); return renderOgPreview(request, target); }
   if (isLocked(link)) return renderLockedPage(link.unlock_at!);
