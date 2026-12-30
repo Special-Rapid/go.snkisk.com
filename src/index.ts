@@ -1,3 +1,4 @@
+import { galleryImage } from "./gallery.ts";
 import { statusAsset } from "./status/assets.ts";
 import { correlate, type Receiver, type DirectTrace } from "./observation.ts";
 import { listingResponse } from "./listing.ts";
@@ -126,6 +127,10 @@ export default {
       if (isDocsHostname(requestUrl.hostname)) return handleDocs(request);
       const path = requestUrl.pathname;
       if (requestUrl.origin === "https://go.snkisk.com" && (request.method === "GET" || request.method === "HEAD")) {
+        if (path.startsWith("/portfolio/1.1.0/")) {
+          const image = await galleryImage(request);
+          if (image) return image;
+        }
         const asset = statusAsset(path, request.method);
         if (asset) return asset;
         const response = await listingResponse(path, request.method, env);
