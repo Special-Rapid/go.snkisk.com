@@ -1,4 +1,4 @@
-import { redirectReport, redirectTotal } from "./redirect-usage.ts";
+import { scheduleRedirect, redirectReport, redirectTotal } from "./redirect-usage.ts";
 import { statusAsset } from "./status/assets.ts";
 import { correlate, type Receiver, type DirectTrace } from "./observation.ts";
 import { listingResponse } from "./listing.ts";
@@ -959,7 +959,7 @@ async function handlePublicGet(request: Request, env: Env, slug: string, ctx?: P
   trace?.steps.push("unlocked");
   if (link.passphrase_hash && !(await hasUnlockCookie(request, target))) return renderPassphrasePage(target);
   trace?.steps.push("public");
-  const response = await consumeOpenAndRedirect(request, env, target, trace);
+  const response = await consumeOpenAndRedirect(request, env, target, trace, ctx);
   if (trace && ctx && slug === "snkisk-status-check" && entry === null && link.slug === slug &&
       link.target_url === "https://snkisk.com/" && link.deleted_at === null && link.admin_paused_at === null &&
       link.one_time === 0 && link.open_count === 0 && link.used_at === null && link.max_open_count === null &&
@@ -980,7 +980,7 @@ async function handleUnlock(request: Request, env: Env, slug: string): Promise<R
   headers.append("Set-Cookie", `${unlockCookieName(target.slug)}=${token}; Max-Age=${UNLOCK_COOKIE_SECONDS}; Path=/; HttpOnly; SameSite=Lax${new URL(request.url).protocol === "https:" ? "; Secure" : ""}`);
   return redirectResponse(buildShortUrl(request, target.slug), headers);
 }
-async function consumeOpenAndRedirect(request: Request, env: Env, initialTarget: PublicTarget, trace?: DirectTrace): Promise<Response> {
+async function consumeOpenAndRedirect(request: Request, env: Env, initialTarget: PublicTarget, trace?: DirectTrace, ctx?: Pick<ExecutionContext, "waitUntil">): Promise<Response> {
   let target = initialTarget;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const { link, entry } = target;
@@ -996,23 +996,30 @@ async function consumeOpenAndRedirect(request: Request, env: Env, initialTarget:
       trace?.steps.push("unlimited", "redirect");
       return response;
     }
-    trace?.steps.push("write");
-    // The same conditional write owns the quota and both usage counters.
-    // A lost race must refresh the target before choosing a fallback.
-    const host = normalizeHostname(new URL(request.url).hostname);
-    const domain = !monitor && isPublicServiceHostname(host) ? host : null;
+    // Recheck the exact target before redirecting. Only a limited opening consumes quota.
+    const consume = hasOpenLimit(link) && !reached;
+    if (consume) trace?.steps.push("write");
+    const action = consume
+      ? `UPDATE links SET open_count=open_count+1,
+          used_at=CASE WHEN open_count+1>=max_open_count THEN CURRENT_TIMESTAMP ELSE used_at END`
+      : "SELECT date('now','+9 hours') AS day FROM links";
     const now = new Date().toISOString();
-    const opened = await env.DB.prepare(`UPDATE links SET
-      redirect_host=?1, redirect_total=redirect_total + (?1 IS NOT NULL),
-      open_count=open_count + (max_open_count IS NOT NULL AND ?2=0),
-      used_at=CASE WHEN ?2=0 AND open_count+1>=max_open_count THEN CURRENT_TIMESTAMP ELSE used_at END
-      WHERE id=?3 AND deleted_at IS NULL AND admin_paused_at IS NULL AND state_version=?4
-      AND (expires_at IS NULL OR julianday(expires_at)>julianday(?5))
-      AND (max_open_count IS NOT NULL AND open_count>=max_open_count)=?2
+    const opened = await env.DB.prepare(`${action}
+      WHERE id=?1 AND deleted_at IS NULL AND admin_paused_at IS NULL AND state_version=?2
+      AND (expires_at IS NULL OR julianday(expires_at)>julianday(?3))
+      AND (max_open_count IS NOT NULL AND open_count>=max_open_count)=?4
+      AND max_open_count IS ?5
       AND (?6 IS NULL OR EXISTS (SELECT 1 FROM audience_entries WHERE id=?6 AND parent_link_id=links.id
-        AND deleted_at IS NULL AND state_version=?7 AND (expires_at IS NULL OR julianday(expires_at)>julianday(?5))))
-      RETURNING id`).bind(domain, reached ? 1 : 0, link.id, link.state_version, now, entry?.id ?? null, entry?.state_version ?? null).first();
-    if (opened) return response;
+        AND deleted_at IS NULL AND state_version=?7 AND (expires_at IS NULL OR julianday(expires_at)>julianday(?3))))
+      ${consume ? "RETURNING date('now','+9 hours') AS day" : ""}`).bind(link.id, link.state_version, now, reached ? 1 : 0,
+        link.max_open_count, entry?.id ?? null, entry?.state_version ?? null).first<{ day: string }>();
+    if (opened) {
+      const host = normalizeHostname(new URL(request.url).hostname);
+      if (!monitor && isPublicServiceHostname(host)) {
+        scheduleRedirect(ctx, env.DB, link.id, host, opened.day);
+      }
+      return response;
+    }
     const refreshed = await requirePublicTarget(env, target.slug); if (refreshed instanceof Response) return refreshed; target = refreshed;
   }
   return renderErrorPage(409, "Conflict", "リンク設定が更新されました。もう一度開いてください。");
