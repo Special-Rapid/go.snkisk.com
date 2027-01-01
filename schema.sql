@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS links (
   one_time INTEGER NOT NULL DEFAULT 0,
   used_at TEXT,
   max_open_count INTEGER,
+  redirect_total INTEGER DEFAULT NULL,
   open_count INTEGER NOT NULL DEFAULT 0,
   limit_reached_target_url TEXT,
   scheduled_target_url TEXT,
@@ -144,3 +145,9 @@ WHEN NEW.slug <> OLD.slug
 BEGIN
   INSERT INTO issued_slugs (slug) VALUES (NEW.slug);
 END;
+
+CREATE TABLE IF NOT EXISTS redirect_days (
+  day TEXT PRIMARY KEY,
+  go_count INTEGER NOT NULL DEFAULT 0,
+  sink_count INTEGER NOT NULL DEFAULT 0
+);
