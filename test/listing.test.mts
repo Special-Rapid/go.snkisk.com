@@ -8,7 +8,7 @@ import { listingResponse } from "../src/listing.ts";
 const version = { id: "745bea47-d08d-4492-8a6d-08513fa62eb2" };
 const env = { DEPLOYMENT: version, get DB(): D1Database { throw new Error("Unexpected database access"); } };
 const site = "https://go.snkisk.com/";
-for (const path of ["service.json", "portfolio/1.0.0/motion.json"]) {
+for (const path of ["service.json", "portfolio/1.0.0/motion.json", "portfolio/1.1.0/motion.json"]) {
   test(path + " matches the Git bytes on the primary host", async () => {
     const bytes = readFileSync(path);
     const response = await worker.fetch(new Request(site + path), env);

@@ -16,8 +16,18 @@
   "portfolio": {
     "accentColor": "#FFAE52",
     "motion": {
-      "version": "1.0.0",
-      "url": "https://go.snkisk.com/portfolio/1.0.0/motion.json"
-    }
+      "version": "1.1.0",
+      "url": "https://go.snkisk.com/portfolio/1.1.0/motion.json"
+    },
+    "gallery": [
+      {
+        "url": "https://go.snkisk.com/portfolio/1.1.0/617c589a678d1b7a2c3c29b66200c063922dfd97d17779b683d58b44e2484843.jpeg",
+        "sha256": "617c589a678d1b7a2c3c29b66200c063922dfd97d17779b683d58b44e2484843",
+        "alt": {
+          "ja": "go.snkisk.comの短縮URL作成画面",
+          "en": "The go.snkisk.com short URL creation screen"
+        }
+      }
+    ]
   }
 }
