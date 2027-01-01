@@ -104,10 +104,11 @@ export async function fixture() {
       form?: URLSearchParams,
     ) {
       const url = new URL(path, origin);
-      assert.equal(url.origin, origin);
+      assert.ok(url.origin === origin || url.origin === "https://go.snkisk.com");
       const headers: Record<string, string> = {};
       if (role !== "anonymous")
         headers["Cf-Access-Jwt-Assertion"] = role === "owner" ? owner : wrong;
+      if (form) headers["Origin"] = url.origin;
       if (form) headers["Content-Type"] = "application/x-www-form-urlencoded";
       return runtime.dispatchFetch(url.href, {
         headers,

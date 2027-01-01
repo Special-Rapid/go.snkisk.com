@@ -140,7 +140,7 @@ function qrFilename(format) {
         slug = new URL(shortUrl.value).pathname.split("/").filter(Boolean).at(-1) || slug;
     }
     catch { /* Keep the safe fallback. */ }
-    return `sinkaisoku-${slug.replace(/[^a-zA-Z0-9_-]/g, "-")}-qr.${format}`;
+    return `go-snkisk-${slug.replace(/[^a-zA-Z0-9_-]/g, "-")}-qr.${format}`;
 }
 function downloadBlob(blob, filename) {
     const anchor = document.createElement("a");
